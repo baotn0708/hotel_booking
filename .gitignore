@@ -1,0 +1,20 @@
+# Build outputs
+/build/
+/hotel
+/hotel_cli
+/hotel_web
+*.o
+*.dSYM/
+
+# Local hotel data and locks
+*.bin
+*.bin.tmp
+*.lock
+
+# Editor, system and test files
+.DS_Store
+._*
+__pycache__/
+*.py[cod]
+.vscode/
+.idea/
