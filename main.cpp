@@ -125,15 +125,64 @@ static bool validGuest(const char* guest, const char* phone) {
     return digits >= 3;
 }
 
+// BST theo (ngày nhận, ID). maxOut giúp loại các nhánh không giao với khoảng cần tìm.
+struct BookingNode { Booking* booking; int maxOut; BookingNode *left, *right; };
+static int maxInt(int a, int b) { return a > b ? a : b; }
+static void refresh(BookingNode* node) {
+    if (!node) return;
+    node->maxOut = node->booking->checkOut;
+    if (node->left) node->maxOut = maxInt(node->maxOut, node->left->maxOut);
+    if (node->right) node->maxOut = maxInt(node->maxOut, node->right->maxOut);
+}
+static bool bookingLess(const Booking* a, const Booking* b) {
+    return a->checkIn < b->checkIn || (a->checkIn == b->checkIn && a->id < b->id);
+}
+static BookingNode* insertBookingNode(BookingNode* node, Booking* booking) {
+    if (!node) return new BookingNode{booking, booking->checkOut, nullptr, nullptr};
+    if (bookingLess(booking,node->booking)) node->left = insertBookingNode(node->left,booking);
+    else node->right = insertBookingNode(node->right,booking);
+    refresh(node);
+    return node;
+}
+static BookingNode* eraseBookingNode(BookingNode* node, Booking* booking) {
+    if (!node) return nullptr;
+    if (bookingLess(booking,node->booking)) node->left = eraseBookingNode(node->left,booking);
+    else if (bookingLess(node->booking,booking)) node->right = eraseBookingNode(node->right,booking);
+    else {
+        if (!node->left || !node->right) {
+            BookingNode* remaining = node->left ? node->left : node->right;
+            delete node;
+            return remaining;
+        }
+        BookingNode* successor = node->right;
+        while (successor->left) successor = successor->left;
+        node->booking = successor->booking;
+        node->right = eraseBookingNode(node->right,successor->booking);
+    }
+    refresh(node);
+    return node;
+}
+static bool intersects(BookingNode* node, int start, int end) {
+    if (!node || node->maxOut <= start) return false;
+    if (node->left && intersects(node->left,start,end)) return true;
+    const Booking* b = node->booking;
+    // Khoang nua mo [nhan, tra): ngay tra cua A co the la ngay nhan cua B.
+    if (b->checkIn < end && start < b->checkOut) return true;
+    if (b->checkIn >= end) return false;
+    return intersects(node->right,start,end);
+}
+static void clearTree(BookingNode* node) {
+    if (!node) return;
+    clearTree(node->left); clearTree(node->right); delete node;
+}
+
 
 #ifndef HOTEL_NO_MAIN
 int main() {
- Room rooms[FLOORS][ROOMS_PER_FLOOR];
- for (int f=0; f<FLOORS; ++f) for (int r=0; r<ROOMS_PER_FLOOR; ++r) {
-  const int type=r/2+1; const long long price=type==1?650000:type==2?950000:1500000;
-  rooms[f][r]={(f+1)*100+r+1,f+1,type,price+f*50000+(r%2)*50000};
-  std::printf("%d | %s | %lld VND\n",rooms[f][r].id,typeName(type),rooms[f][r].price);
- }
+ Booking b={}; b.id=1;b.checkIn=10;b.checkOut=13;
+ BookingNode* root=insertBookingNode(nullptr,&b);
+ std::printf("[12,14): %d; [13,15): %d\n",intersects(root,12,14),intersects(root,13,15));
+ root=eraseBookingNode(root,&b);clearTree(root);
  return 0;
 }
 #endif
