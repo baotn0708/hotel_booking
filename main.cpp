@@ -176,13 +176,37 @@ static void clearTree(BookingNode* node) {
     clearTree(node->left); clearTree(node->right); delete node;
 }
 
+// Merge sort tu cai dat tren mang con tro. Sap theo (loai, gia, ma) de binary search.
+static bool roomLess(const Room* a, const Room* b) {
+    if (a->type != b->type) return a->type < b->type;
+    if (a->price != b->price) return a->price < b->price;
+    return a->id < b->id;
+}
+static void sortRooms(Room** a, Room** temp, int lo, int hi) {
+    if (hi-lo < 2) return;
+    const int mid = (lo+hi)/2;
+    sortRooms(a,temp,lo,mid); sortRooms(a,temp,mid,hi);
+    int i=lo, j=mid, k=lo;
+    while (i<mid || j<hi) temp[k++] = j>=hi || (i<mid && roomLess(a[i],a[j])) ? a[i++] : a[j++];
+    for (i=lo; i<hi; ++i) a[i]=temp[i];
+}
+static int lowerRoom(Room** a, int n, int type, long long price) {
+    int lo=0, hi=n;
+    while (lo<hi) {
+        const int mid=(lo+hi)/2;
+        if (a[mid]->type < type || (a[mid]->type == type && a[mid]->price < price)) lo=mid+1;
+        else hi=mid;
+    }
+    return lo;
+}
+
 
 #ifndef HOTEL_NO_MAIN
 int main() {
- Booking b={}; b.id=1;b.checkIn=10;b.checkOut=13;
- BookingNode* root=insertBookingNode(nullptr,&b);
- std::printf("[12,14): %d; [13,15): %d\n",intersects(root,12,14),intersects(root,13,15));
- root=eraseBookingNode(root,&b);clearTree(root);
+ Room rooms[]={{202,2,1,750000},{101,1,1,650000},{201,2,1,700000},{102,1,1,700000}};
+ Room* a[]={&rooms[0],&rooms[1],&rooms[2],&rooms[3]};Room* temp[4];sortRooms(a,temp,0,4);
+ for(int i=0;i<4;++i)std::printf("%d ",a[i]->id);
+ std::printf("\nBien gia 700000: %d\n",lowerRoom(a,4,1,700000));
  return 0;
 }
 #endif
