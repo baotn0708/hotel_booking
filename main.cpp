@@ -176,6 +176,41 @@ static void clearTree(BookingNode* node) {
     clearTree(node->left); clearTree(node->right); delete node;
 }
 
+struct WaitNode { WaitRequest value; WaitNode* next; };
+struct CancelNode { Booking* booking; CancelNode* next; };
+
+// Hai max-heap tu cai dat tren mang, on dinh: uu tien bang nhau thi den truoc ra truoc.
+static bool higher(const WaitRequest& a, const WaitRequest& b) {
+    return a.priority > b.priority || (a.priority == b.priority && a.sequence < b.sequence);
+}
+static bool higher(const ServiceRequest& a, const ServiceRequest& b) {
+    return a.urgency > b.urgency || (a.urgency == b.urgency && a.sequence < b.sequence);
+}
+template<typename T> static void heapPush(T* a, int& n, const T& value) {
+    int i = n++;
+    a[i] = value;
+    while (i > 0) {
+        int p = (i - 1) / 2;
+        if (!higher(a[i],a[p])) break;
+        T tmp = a[i]; a[i] = a[p]; a[p] = tmp;
+        i = p;
+    }
+}
+template<typename T> static T heapPop(T* a, int& n) {
+    const T top = a[0];
+    a[0] = a[--n];
+    int i = 0;
+    while (true) {
+        int best = i, l = i*2+1, r = l+1;
+        if (l < n && higher(a[l],a[best])) best = l;
+        if (r < n && higher(a[r],a[best])) best = r;
+        if (best == i) break;
+        T tmp = a[i]; a[i] = a[best]; a[best] = tmp;
+        i = best;
+    }
+    return top;
+}
+
 // Merge sort tu cai dat tren mang con tro. Sap theo (loai, gia, ma) de binary search.
 static bool roomLess(const Room* a, const Room* b) {
     if (a->type != b->type) return a->type < b->type;
@@ -203,10 +238,11 @@ static int lowerRoom(Room** a, int n, int type, long long price) {
 
 #ifndef HOTEL_NO_MAIN
 int main() {
- Room rooms[]={{202,2,1,750000},{101,1,1,650000},{201,2,1,700000},{102,1,1,700000}};
- Room* a[]={&rooms[0],&rooms[1],&rooms[2],&rooms[3]};Room* temp[4];sortRooms(a,temp,0,4);
- for(int i=0;i<4;++i)std::printf("%d ",a[i]->id);
- std::printf("\nBien gia 700000: %d\n",lowerRoom(a,4,1,700000));
+ ServiceRequest a[MAX_PENDING]{};int n=0;
+ ServiceRequest s={};s.id=1;s.urgency=1;s.sequence=1;heapPush(a,n,s);
+ s.id=2;s.urgency=5;s.sequence=2;heapPush(a,n,s);
+ s.id=3;s.urgency=5;s.sequence=3;heapPush(a,n,s);
+ while(n)std::printf("%d\n",heapPop(a,n).id);
  return 0;
 }
 #endif
