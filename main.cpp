@@ -235,14 +235,141 @@ static int lowerRoom(Room** a, int n, int type, long long price) {
     return lo;
 }
 
+class Hotel {
+public:
+    Room rooms[FLOORS][ROOMS_PER_FLOOR];
+    Booking* bookingHead;
+
+    Hotel() : bookingHead(nullptr), ordinaryHead(nullptr), ordinaryTail(nullptr),
+              cancelTop(nullptr), vipCount(0), ordinaryCount(0), serviceCount(0),
+              bookingCount(0), nextBooking(1), nextWait(1), nextService(1), nextSequence(1) {
+        for (int f=0; f<FLOORS; ++f) for (int r=0; r<ROOMS_PER_FLOOR; ++r) {
+            const int type = r/2+1;
+            const long long base = type == 1 ? 650000 : type == 2 ? 950000 : 1500000;
+            rooms[f][r] = {(f+1)*100+r+1, f+1, type, base + f*50000 + (r%2)*50000};
+            trees[f][r] = nullptr;
+        }
+    }
+    Hotel(const Hotel&) = delete;
+    Hotel& operator=(const Hotel&) = delete;
+    ~Hotel() {
+        for (int f=0; f<FLOORS; ++f) for (int r=0; r<ROOMS_PER_FLOOR; ++r) clearTree(trees[f][r]);
+        while (bookingHead) { Booking* b=bookingHead; bookingHead=b->next; delete b; }
+        while (ordinaryHead) { WaitNode* n=ordinaryHead; ordinaryHead=n->next; delete n; }
+        while (cancelTop) { CancelNode* n=cancelTop; cancelTop=n->next; delete n; }
+    }
+
+    Room* findRoom(int id) {
+        const int f=id/100-1, r=id%100-1;
+        return f>=0 && f<FLOORS && r>=0 && r<ROOMS_PER_FLOOR ? &rooms[f][r] : nullptr;
+    }
+    Booking* findBooking(int id) {
+        for (Booking* b=bookingHead; b; b=b->next) if (b->id==id) return b;
+        return nullptr;
+    }
+    bool available(int id, int in, int out) {
+        Room* room=findRoom(id);
+        return room && validInterval(in,out) && !intersects(trees[room->floor-1][id%100-1],in,out);
+    }
+
+    int queryRooms(int in, int out, int type, long long minPrice, long long maxPrice,
+                   bool descending, Room** output, int capacity) {
+        if (!validInterval(in,out) || type<0 || type>3 || minPrice<0 || maxPrice<minPrice || !output || capacity<=0) return 0;
+        Room* sorted[FLOORS*ROOMS_PER_FLOOR]; Room* temp[FLOORS*ROOMS_PER_FLOOR];
+        int n=0, count=0;
+        for (int f=0; f<FLOORS; ++f) for (int r=0; r<ROOMS_PER_FLOOR; ++r) sorted[n++]=&rooms[f][r];
+        sortRooms(sorted,temp,0,n);
+        for (int t=(type ? type : 1); t<=(type ? type : 3); ++t) {
+            const int first=lowerRoom(sorted,n,t,minPrice);
+            const int last=maxPrice==LLONG_MAX ? lowerRoom(sorted,n,t+1,0) : lowerRoom(sorted,n,t,maxPrice+1);
+            for (int i=first; i<last; ++i)
+                if (available(sorted[i]->id,in,out) && count<FLOORS*ROOMS_PER_FLOOR) temp[count++]=sorted[i];
+        }
+        // Ket qua cuoi sap theo gia tren tat ca loai, hoa gia theo ma phong.
+        for (int i=1; i<count; ++i) {
+            Room* value=temp[i]; int j=i-1;
+            while (j>=0 && (descending ? temp[j]->price<value->price : temp[j]->price>value->price)) {
+                temp[j+1]=temp[j]; --j;
+            }
+            temp[j+1]=value;
+        }
+        const int copied=count<capacity ? count : capacity;
+        for (int i=0; i<copied; ++i) output[i]=temp[i];
+        return copied;
+    }
+
+    Result book(int roomId, const char* guest, const char* phone, int in, int out) {
+        if (!findRoom(roomId)) return result(false,"Khong tim thay phong.");
+        if (!validGuest(guest,phone)) return result(false,"Ten khach 1..80 byte; dien thoai 3..20 ky tu, it nhat 3 chu so.");
+        if (!validInterval(in,out)) return result(false,"Ngay khong hop le: 2000..2100, ngay tra phai sau ngay nhan.");
+        if (!available(roomId,in,out)) return result(false,"Phong da duoc dat trong khoang ngay nay.");
+        if (bookingCount>=MAX_BOOKINGS || nextBooking==INT_MAX) return result(false,"Da dat gioi han luu tru lich su.");
+        Booking* b=new Booking{};
+        b->id=nextBooking++; b->roomId=roomId;
+        std::strcpy(b->guest,guest); std::strcpy(b->phone,phone);
+        b->checkIn=in; b->checkOut=out; b->active=true;
+        b->next=bookingHead; bookingHead=b; ++bookingCount;
+        BookingNode*& root=trees[roomId/100-1][roomId%100-1];
+        root=insertBookingNode(root,b);
+        return result(true,"Dat phong thanh cong.",b->id);
+    }
+    Result save(const char* path);
+    Result load(const char* path);
+
+    // Quan sat cau truc hien tai; khong thay doi quyen so huu hay nghiep vu.
+    const BookingNode* inspectTree(int roomId) const {
+        int f=roomId/100-1, r=roomId%100-1;
+        return f>=0 && f<FLOORS && r>=0 && r<ROOMS_PER_FLOOR ? trees[f][r] : nullptr;
+    }
+    const WaitNode* inspectQueue() const { return ordinaryHead; }
+    const CancelNode* inspectStack() const { return cancelTop; }
+    const WaitRequest* inspectVIP(int& count) const { count=vipCount; return vipHeap; }
+    const ServiceRequest* inspectServices(int& count) const { count=serviceCount; return serviceHeap; }
+
+private:
+    BookingNode* trees[FLOORS][ROOMS_PER_FLOOR];
+    WaitNode *ordinaryHead, *ordinaryTail;
+    CancelNode* cancelTop;
+    WaitRequest vipHeap[MAX_PENDING]{};
+    ServiceRequest serviceHeap[MAX_PENDING]{};
+    int vipCount, ordinaryCount, serviceCount, bookingCount;
+    int nextBooking, nextWait, nextService;
+    long long nextSequence;
+
+    void pushWaiting(const WaitRequest& w) {
+        if (w.priority) heapPush(vipHeap,vipCount,w);
+        else {
+            WaitNode* node=new WaitNode{w,nullptr};
+            if (ordinaryTail) ordinaryTail->next=node; else ordinaryHead=node;
+            ordinaryTail=node; ++ordinaryCount;
+        }
+    }
+    void swapState(Hotel& other) {
+        // Chi doi quyen so huu, khong copy cac con tro thanh hai chu so huu.
+        Booking* b=bookingHead; bookingHead=other.bookingHead; other.bookingHead=b;
+        WaitNode* w=ordinaryHead; ordinaryHead=other.ordinaryHead; other.ordinaryHead=w;
+        w=ordinaryTail; ordinaryTail=other.ordinaryTail; other.ordinaryTail=w;
+        CancelNode* c=cancelTop; cancelTop=other.cancelTop; other.cancelTop=c;
+        for (int f=0; f<FLOORS; ++f) for (int r=0; r<ROOMS_PER_FLOOR; ++r) {
+            BookingNode* t=trees[f][r]; trees[f][r]=other.trees[f][r]; other.trees[f][r]=t;
+        }
+        for (int i=0; i<MAX_PENDING; ++i) {
+            WaitRequest wr=vipHeap[i]; vipHeap[i]=other.vipHeap[i]; other.vipHeap[i]=wr;
+            ServiceRequest sr=serviceHeap[i]; serviceHeap[i]=other.serviceHeap[i]; other.serviceHeap[i]=sr;
+        }
+        int* a[]={&vipCount,&ordinaryCount,&serviceCount,&bookingCount,&nextBooking,&nextWait,&nextService};
+        int* d[]={&other.vipCount,&other.ordinaryCount,&other.serviceCount,&other.bookingCount,&other.nextBooking,&other.nextWait,&other.nextService};
+        for (int i=0;i<7;++i) { int x=*a[i]; *a[i]=*d[i]; *d[i]=x; }
+        long long seq=nextSequence; nextSequence=other.nextSequence; other.nextSequence=seq;
+    }
+};
+
 
 #ifndef HOTEL_NO_MAIN
 int main() {
- ServiceRequest a[MAX_PENDING]{};int n=0;
- ServiceRequest s={};s.id=1;s.urgency=1;s.sequence=1;heapPush(a,n,s);
- s.id=2;s.urgency=5;s.sequence=2;heapPush(a,n,s);
- s.id=3;s.urgency=5;s.sequence=3;heapPush(a,n,s);
- while(n)std::printf("%d\n",heapPop(a,n).id);
+ Hotel h;Result b=h.book(101,"Guest","0901234567",10,13);
+ Room* rooms[18];int n=h.queryRooms(12,14,1,650000,700000,false,rooms,18);
+ std::printf("Don %d; phong phu hop %d\n",b.id,n);
  return 0;
 }
 #endif
