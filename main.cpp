@@ -313,6 +313,25 @@ public:
         root=insertBookingNode(root,b);
         return result(true,"Dat phong thanh cong.",b->id);
     }
+    Result cancel(int id) {
+        Booking* b=findBooking(id);
+        if (!b || !b->active) return result(false,"Ma dat phong khong ton tai hoac da huy.");
+        cancelTop=new CancelNode{b,cancelTop};
+        BookingNode*& root=trees[b->roomId/100-1][b->roomId%100-1];
+        root=eraseBookingNode(root,b); b->active=false;
+        return result(true,"Da huy. Co the hoan tac hoac xu ly danh sach cho.",id);
+    }
+    Result undo() {
+        if (!cancelTop) return result(false,"Stack hoan tac dang rong.");
+        Booking* b=cancelTop->booking;
+        if (!available(b->roomId,b->checkIn,b->checkOut)) return result(false,"Khong the hoan tac: phong da co lich dat giao nhau. Stack duoc giu nguyen.");
+        BookingNode*& root=trees[b->roomId/100-1][b->roomId%100-1];
+        root=insertBookingNode(root,b); b->active=true;
+        CancelNode* old=cancelTop; cancelTop=old->next; delete old;
+        return result(true,"Da khoi phuc luot dat bi huy gan nhat.",b->id);
+    }
+    int undoBookingId() const { return cancelTop ? cancelTop->booking->id : 0; }
+
     Result save(const char* path);
     Result load(const char* path);
 
@@ -368,8 +387,7 @@ private:
 #ifndef HOTEL_NO_MAIN
 int main() {
  Hotel h;Result b=h.book(101,"Guest","0901234567",10,13);
- Room* rooms[18];int n=h.queryRooms(12,14,1,650000,700000,false,rooms,18);
- std::printf("Don %d; phong phu hop %d\n",b.id,n);
+ std::puts(h.cancel(b.id).message);std::puts(h.undo().message);
  return 0;
 }
 #endif
