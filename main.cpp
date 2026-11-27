@@ -332,6 +332,58 @@ public:
     }
     int undoBookingId() const { return cancelTop ? cancelTop->booking->id : 0; }
 
+    Result enqueueWait(const char* guest, const char* phone, int in, int out, int type,
+                       long long maxPrice, int priority) {
+        if (!validGuest(guest,phone) || !validInterval(in,out) || type<0 || type>3 || maxPrice<0 || maxPrice>MAX_PRICE || priority<0 || priority>5)
+            return result(false,"Thong tin cho khong hop le (uu tien 0..5, gia 0..1 ty).");
+        Room* matches[FLOORS*ROOMS_PER_FLOOR];
+        if (queryRooms(in,out,type,0,maxPrice,false,matches,FLOORS*ROOMS_PER_FLOOR)>0)
+            return result(false,"Van con phong phu hop. Hay dat phong truc tiep.");
+        if (ordinaryCount+vipCount>=MAX_PENDING || nextWait==INT_MAX || nextSequence==LLONG_MAX)
+            return result(false,"Danh sach cho da day.");
+        WaitRequest w={}; w.id=nextWait++; std::strcpy(w.guest,guest); std::strcpy(w.phone,phone);
+        w.checkIn=in; w.checkOut=out; w.type=type; w.maxPrice=maxPrice; w.priority=priority; w.sequence=nextSequence++;
+        pushWaiting(w);
+        return result(true,priority ? "Da them vao hang cho VIP." : "Da them vao hang cho FIFO.",w.id);
+    }
+    int copyWaits(WaitRequest* out, int capacity) const {
+        if (!out || capacity<=0) return 0;
+        WaitRequest copy[MAX_PENDING]; int n=vipCount, count=0;
+        for (int i=0; i<n; ++i) copy[i]=vipHeap[i];
+        while (n && count<capacity) out[count++]=heapPop(copy,n);
+        for (WaitNode* w=ordinaryHead; w && count<capacity; w=w->next) out[count++]=w->value;
+        return count;
+    }
+    Result removeWait(int id) {
+        for (int i=0; i<vipCount; ++i) if (vipHeap[i].id==id) {
+            WaitRequest saved[MAX_PENDING]; int n=0;
+            for (int j=0; j<vipCount; ++j) if (j!=i) saved[n++]=vipHeap[j];
+            vipCount=0;
+            for (int j=0; j<n; ++j) heapPush(vipHeap,vipCount,saved[j]);
+            return result(true,"Da xoa yeu cau cho VIP.",id);
+        }
+        WaitNode* prev=nullptr;
+        for (WaitNode* n=ordinaryHead; n; prev=n,n=n->next) if (n->value.id==id) {
+            if (prev) prev->next=n->next; else ordinaryHead=n->next;
+            if (ordinaryTail==n) ordinaryTail=prev;
+            delete n; --ordinaryCount;
+            return result(true,"Da xoa yeu cau cho.",id);
+        }
+        return result(false,"Khong tim thay yeu cau cho.");
+    }
+    Result processWaitlist() {
+        WaitRequest requests[MAX_PENDING]; const int n=copyWaits(requests,MAX_PENDING);
+        int allocated=0;
+        for (int i=0; i<n; ++i) {
+            WaitRequest& w=requests[i]; Room* found[FLOORS*ROOMS_PER_FLOOR];
+            if (!queryRooms(w.checkIn,w.checkOut,w.type,0,w.maxPrice,false,found,FLOORS*ROOMS_PER_FLOOR)) continue;
+            Result r=book(found[0]->id,w.guest,w.phone,w.checkIn,w.checkOut);
+            if (r.ok) { removeWait(w.id); ++allocated; }
+        }
+        Result r=result(true,"",allocated);
+        std::snprintf(r.message,sizeof(r.message),"Da xep phong cho %d/%d yeu cau; giu nguyen thu tu nhung yeu cau chua phu hop.",allocated,n);
+        return r;
+    }
     Result save(const char* path);
     Result load(const char* path);
 
@@ -386,8 +438,10 @@ private:
 
 #ifndef HOTEL_NO_MAIN
 int main() {
- Hotel h;Result b=h.book(101,"Guest","0901234567",10,13);
- std::puts(h.cancel(b.id).message);std::puts(h.undo().message);
+ Hotel h;
+ for(int f=1;f<=3;++f)for(int r=1;r<=6;++r)h.book(f*100+r,"Guest","0901234567",10,13);
+ h.enqueueWait("VIP","0901111111",10,13,1,700000,5);
+ h.cancel(1);std::puts(h.processWaitlist().message);
  return 0;
 }
 #endif
