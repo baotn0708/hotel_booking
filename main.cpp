@@ -384,6 +384,30 @@ public:
         std::snprintf(r.message,sizeof(r.message),"Da xep phong cho %d/%d yeu cau; giu nguyen thu tu nhung yeu cau chua phu hop.",allocated,n);
         return r;
     }
+    Result requestService(int roomId, const char* kind, const char* note, int urgency) {
+        if (!findRoom(roomId) || !validText(kind,40) || (std::strcmp(kind,"cleaning") && std::strcmp(kind,"food") && std::strcmp(kind,"other")) || !validText(note,160,true) || urgency<1 || urgency>5)
+            return result(false,"Dich vu khong hop le: phong, loai cleaning/food/other, ghi chu <=160 byte, do khan 1..5.");
+        if (serviceCount>=MAX_PENDING || nextService==INT_MAX || nextSequence==LLONG_MAX)
+            return result(false,"Hang doi dich vu da day.");
+        ServiceRequest s={}; s.id=nextService++; s.roomId=roomId; s.urgency=urgency; s.sequence=nextSequence++;
+        std::strcpy(s.kind,kind); std::strcpy(s.note,note);
+        heapPush(serviceHeap,serviceCount,s);
+        return result(true,"Da them yeu cau dich vu.",s.id);
+    }
+    Result processService() {
+        if (!serviceCount) return result(false,"Hang doi dich vu dang rong.");
+        ServiceRequest s=heapPop(serviceHeap,serviceCount);
+        Result r=result(true,"",s.id);
+        std::snprintf(r.message,sizeof(r.message),"Da hoan thanh dich vu #%d, phong %d (%s), do khan %d.",s.id,s.roomId,s.kind,s.urgency);
+        return r;
+    }
+    int copyServices(ServiceRequest* out, int capacity) const {
+        if (!out || capacity<=0) return 0;
+        ServiceRequest copy[MAX_PENDING]; int n=serviceCount, count=0;
+        for (int i=0; i<n; ++i) copy[i]=serviceHeap[i];
+        while (n && count<capacity) out[count++]=heapPop(copy,n);
+        return count;
+    }
     Result save(const char* path);
     Result load(const char* path);
 
@@ -438,10 +462,8 @@ private:
 
 #ifndef HOTEL_NO_MAIN
 int main() {
- Hotel h;
- for(int f=1;f<=3;++f)for(int r=1;r<=6;++r)h.book(f*100+r,"Guest","0901234567",10,13);
- h.enqueueWait("VIP","0901111111",10,13,1,700000,5);
- h.cancel(1);std::puts(h.processWaitlist().message);
+ Hotel h;h.requestService(101,"cleaning","",1);h.requestService(102,"food","",5);
+ std::puts(h.processService().message);
  return 0;
 }
 #endif
