@@ -459,11 +459,260 @@ private:
     }
 };
 
+// Dinh dang HDSA0001: so nguyen unsigned little-endian 8 byte, chuoi fixed-size.
+// Header: counts(bookings,waits,services,undo), next IDs(3), next sequence.
+// Sau do booking records, wait records, service records, undo IDs tu dinh xuong.
+// Khong ghi dia chi con tro/padding. Load vao Hotel tam; loi khong thay doi du lieu dang co.
+static bool writeNumber(FILE* f, long long value) {
+    unsigned long long n=static_cast<unsigned long long>(value);
+    for (int i=0;i<8;++i) { if (std::fputc(static_cast<int>(n&255),f)==EOF) return false; n>>=8; }
+    return true;
+}
+static bool readNumber(FILE* f, long long& value) {
+    unsigned long long n=0;
+    for (int i=0;i<8;++i) { int c=std::fgetc(f); if (c==EOF) return false; n|=static_cast<unsigned long long>(c)<<(i*8); }
+    if (n>static_cast<unsigned long long>(LLONG_MAX)) return false;
+    value=static_cast<long long>(n); return true;
+}
+static bool readInt(FILE* f, int& value) {
+    long long n; if (!readNumber(f,n) || n>INT_MAX) return false; value=static_cast<int>(n); return true;
+}
+static bool writeText(FILE* f, const char* value, size_t capacity) { return std::fwrite(value,1,capacity,f)==capacity; }
+static bool readText(FILE* f, char* value, size_t capacity) {
+    if (std::fread(value,1,capacity,f)!=capacity) return false;
+    return std::memchr(value,0,capacity)!=nullptr;
+}
+
+Result Hotel::save(const char* path) {
+    if (!path || !path[0] || std::strlen(path)>1000) return result(false,"Duong dan du lieu khong hop le.");
+    char temporary[1024]; std::snprintf(temporary,sizeof(temporary),"%s.tmp",path);
+    FILE* f=std::fopen(temporary,"wb");
+    if (!f) return result(false,"Khong mo duoc file tam de luu.");
+    int undoCount=0; for (CancelNode* c=cancelTop;c;c=c->next) ++undoCount;
+    bool ok=std::fwrite("HDSA0001",1,8,f)==8;
+    const long long header[]={bookingCount,vipCount+ordinaryCount,serviceCount,undoCount,nextBooking,nextWait,nextService,nextSequence};
+    for (int i=0;i<8;++i) ok=writeNumber(f,header[i]) && ok;
+    for (Booking* b=bookingHead;b;b=b->next) {
+        ok=writeNumber(f,b->id) && writeNumber(f,b->roomId) && writeText(f,b->guest,81) && writeText(f,b->phone,21) &&
+           writeNumber(f,b->checkIn) && writeNumber(f,b->checkOut) && writeNumber(f,b->active ? 1 : 0) && ok;
+    }
+    WaitRequest waiting[MAX_PENDING]; const int nw=copyWaits(waiting,MAX_PENDING);
+    for (int i=0;i<nw;++i) {
+        const WaitRequest& w=waiting[i];
+        ok=writeNumber(f,w.id) && writeText(f,w.guest,81) && writeText(f,w.phone,21) && writeNumber(f,w.checkIn) &&
+           writeNumber(f,w.checkOut) && writeNumber(f,w.type) && writeNumber(f,w.maxPrice) && writeNumber(f,w.priority) && writeNumber(f,w.sequence) && ok;
+    }
+    for (int i=0;i<serviceCount;++i) {
+        const ServiceRequest& s=serviceHeap[i];
+        ok=writeNumber(f,s.id) && writeNumber(f,s.roomId) && writeText(f,s.kind,41) && writeText(f,s.note,161) && writeNumber(f,s.urgency) && writeNumber(f,s.sequence) && ok;
+    }
+    for (CancelNode* c=cancelTop;c;c=c->next) ok=writeNumber(f,c->booking->id) && ok;
+    if (std::fflush(f)!=0) ok=false;
+    if (std::fclose(f)!=0) ok=false;
+    if (!ok) { std::remove(temporary); return result(false,"Ghi du lieu that bai; file cu van duoc giu nguyen."); }
+    if (std::rename(temporary,path)!=0) { std::remove(temporary); return result(false,"Khong the thay the file du lieu."); }
+    return result(true,"Da luu du lieu.");
+}
+
+Result Hotel::load(const char* path) {
+    if (!path || !path[0]) return result(false,"Duong dan du lieu khong hop le.");
+    FILE* f=std::fopen(path,"rb");
+    if (!f) return result(false,"Khong mo duoc file du lieu.");
+    Hotel* temp=new Hotel();
+    char magic[8]; long long h[8]={};
+    bool ok=std::fread(magic,1,8,f)==8 && std::memcmp(magic,"HDSA0001",8)==0;
+    for (int i=0;ok && i<8;++i) ok=readNumber(f,h[i]);
+    ok=ok && h[0]<=MAX_BOOKINGS && h[1]<=MAX_PENDING && h[2]<=MAX_PENDING && h[3]<=h[0] &&
+       h[4]>0 && h[4]<=INT_MAX && h[5]>0 && h[5]<=INT_MAX && h[6]>0 && h[6]<=INT_MAX && h[7]>0;
+    Booking* tail=nullptr;
+    for (int i=0;ok && i<h[0];++i) {
+        Booking data={}; int active=0;
+        ok=readInt(f,data.id) && readInt(f,data.roomId) && readText(f,data.guest,81) && readText(f,data.phone,21) &&
+           readInt(f,data.checkIn) && readInt(f,data.checkOut) && readInt(f,active);
+        ok=ok && data.id>0 && data.id<h[4] && active<=1 && temp->findRoom(data.roomId) &&
+           validGuest(data.guest,data.phone) && validInterval(data.checkIn,data.checkOut) && !temp->findBooking(data.id);
+        if (ok && active) ok=temp->available(data.roomId,data.checkIn,data.checkOut);
+        if (!ok) break;
+        data.active=active==1;
+        Booking* b=new Booking(data);
+        if (tail) tail->next=b; else temp->bookingHead=b;
+        tail=b; ++temp->bookingCount;
+        if (b->active) {
+            BookingNode*& root=temp->trees[b->roomId/100-1][b->roomId%100-1];
+            root=insertBookingNode(root,b);
+        }
+    }
+    WaitRequest priorWaits[MAX_PENDING]; int priorWaitCount=0;
+    for (int i=0;ok && i<h[1];++i) {
+        WaitRequest w={};
+        ok=readInt(f,w.id) && readText(f,w.guest,81) && readText(f,w.phone,21) && readInt(f,w.checkIn) && readInt(f,w.checkOut) &&
+           readInt(f,w.type) && readNumber(f,w.maxPrice) && readInt(f,w.priority) && readNumber(f,w.sequence);
+        ok=ok && w.id>0 && w.id<h[5] && w.sequence>0 && w.sequence<h[7] && validGuest(w.guest,w.phone) && validInterval(w.checkIn,w.checkOut) &&
+           w.type<=3 && w.maxPrice<=MAX_PRICE && w.priority<=5;
+        for (int j=0;ok && j<priorWaitCount;++j) if (priorWaits[j].id==w.id || priorWaits[j].sequence==w.sequence) ok=false;
+        if (!ok) break;
+        priorWaits[priorWaitCount++]=w;
+    }
+    // Khoi phuc FIFO theo sequence, ngay ca khi thu tu record bi thay doi.
+    for (int i=1;ok && i<priorWaitCount;++i) {
+        WaitRequest value=priorWaits[i]; int j=i-1;
+        while (j>=0 && priorWaits[j].sequence>value.sequence) { priorWaits[j+1]=priorWaits[j]; --j; }
+        priorWaits[j+1]=value;
+    }
+    for (int i=0;ok && i<priorWaitCount;++i) temp->pushWaiting(priorWaits[i]);
+    for (int i=0;ok && i<h[2];++i) {
+        ServiceRequest s={};
+        ok=readInt(f,s.id) && readInt(f,s.roomId) && readText(f,s.kind,41) && readText(f,s.note,161) && readInt(f,s.urgency) && readNumber(f,s.sequence);
+        ok=ok && s.id>0 && s.id<h[6] && s.sequence>0 && s.sequence<h[7] && temp->findRoom(s.roomId) && validText(s.kind,40) &&
+           (!std::strcmp(s.kind,"cleaning") || !std::strcmp(s.kind,"food") || !std::strcmp(s.kind,"other")) && validText(s.note,160,true) && s.urgency>=1 && s.urgency<=5;
+        for (int j=0;ok && j<temp->serviceCount;++j) if (temp->serviceHeap[j].id==s.id || temp->serviceHeap[j].sequence==s.sequence) ok=false;
+        for (int j=0;ok && j<priorWaitCount;++j) if (priorWaits[j].sequence==s.sequence) ok=false;
+        if (ok) heapPush(temp->serviceHeap,temp->serviceCount,s);
+    }
+    CancelNode* cancelTail=nullptr;
+    for (int i=0;ok && i<h[3];++i) {
+        int id=0; ok=readInt(f,id);
+        Booking* b=ok ? temp->findBooking(id) : nullptr;
+        ok=ok && b && !b->active;
+        for (CancelNode* c=temp->cancelTop;ok && c;c=c->next) if (c->booking==b) ok=false;
+        if (!ok) break;
+        CancelNode* node=new CancelNode{b,nullptr};
+        if (cancelTail) cancelTail->next=node; else temp->cancelTop=node;
+        cancelTail=node;
+    }
+    if (ok && std::fgetc(f)!=EOF) ok=false;
+    if (std::ferror(f)) ok=false;
+    std::fclose(f);
+    if (ok) {
+        temp->nextBooking=static_cast<int>(h[4]); temp->nextWait=static_cast<int>(h[5]); temp->nextService=static_cast<int>(h[6]); temp->nextSequence=h[7];
+        swapState(*temp);
+    }
+    delete temp;
+    return result(ok,ok ? "Da nap du lieu." : "File sai dinh dang/du lieu; trang thai hien tai duoc giu nguyen.");
+}
 
 #ifndef HOTEL_NO_MAIN
-int main() {
- Hotel h;h.requestService(101,"cleaning","",1);h.requestService(102,"food","",5);
- std::puts(h.processService().message);
- return 0;
+// Nhập liệu và menu terminal.
+static bool readLine(const char* label, char* buffer, size_t size) {
+    std::printf("%s",label); std::fflush(stdout);
+    if (!std::fgets(buffer,static_cast<int>(size),stdin)) return false;
+    size_t n=std::strlen(buffer);
+    if (n && buffer[n-1]=='\n') buffer[--n]='\0';
+    else if (!std::feof(stdin)) {
+        int c; while ((c=std::getchar())!='\n' && c!=EOF) {}
+        std::puts("Dong nhap qua dai."); buffer[0]='\0'; return false;
+    }
+    if (n && buffer[n-1]=='\r') buffer[n-1]='\0';
+    return true;
+}
+static bool readNumberInput(const char* label, long long& value) {
+    char text[128]; if (!readLine(label,text,sizeof(text))) return false;
+    char* end=nullptr; errno=0; value=std::strtoll(text,&end,10);
+    if (errno || end==text || *end!='\0') { std::puts("Hay nhap mot so nguyen hop le."); return false; }
+    return true;
+}
+static bool readIntInput(const char* label, int& value) {
+    long long n; if (!readNumberInput(label,n)) return false;
+    if (n<INT_MIN || n>INT_MAX) { std::puts("So nam ngoai pham vi."); return false; }
+    value=static_cast<int>(n); return true;
+}
+static bool readDates(int& in, int& out) {
+    char a[64],b[64];
+    if (!readLine("Ngay nhan (YYYY-MM-DD): ",a,sizeof(a)) || !readLine("Ngay tra  (YYYY-MM-DD): ",b,sizeof(b))) return false;
+    if (!parseDate(a,in) || !parseDate(b,out) || !validInterval(in,out)) {
+        std::puts("Ngay khong hop le (2000..2100), ngay tra phai sau ngay nhan."); return false;
+    }
+    return true;
+}
+static void printBooking(const Booking* b) {
+    char in[11],out[11]; formatDate(b->checkIn,in); formatDate(b->checkOut,out);
+    std::printf("#%-5d Phong %-3d | %-10s -> %-10s | %-20s | %-15s | %s\n",b->id,b->roomId,in,out,b->guest,b->phone,b->active ? "DANG DAT" : "DA HUY");
+}
+static void printWaits(Hotel& hotel) {
+    WaitRequest list[MAX_PENDING]; int n=hotel.copyWaits(list,MAX_PENDING);
+    if (!n) std::puts("Danh sach cho rong.");
+    for (int i=0;i<n;++i) {
+        char in[11],out[11]; formatDate(list[i].checkIn,in); formatDate(list[i].checkOut,out);
+        std::printf("#%d | %s (%s) | %s -> %s | %s | <= %lld VND | %s %d\n",list[i].id,list[i].guest,list[i].phone,in,out,typeName(list[i].type),list[i].maxPrice,list[i].priority ? "VIP" : "FIFO",list[i].priority);
+    }
+}
+static void printServices(Hotel& hotel) {
+    ServiceRequest list[MAX_PENDING]; int n=hotel.copyServices(list,MAX_PENDING);
+    if (!n) std::puts("Hang doi dich vu rong.");
+    for (int i=0;i<n;++i) std::printf("#%d | Phong %d | %s | Do khan %d | %s\n",list[i].id,list[i].roomId,list[i].kind,list[i].urgency,list[i].note);
+}
+int main(int argc, char** argv) {
+    if (argc>2 || (argc==2 && (!std::strcmp(argv[1],"--help") || !std::strcmp(argv[1],"-h")))) {
+        std::printf("Cach dung: %s [duong_dan_du_lieu.bin]\n",argv[0]); return argc>2 ? 1 : 0;
+    }
+    const char* dataPath=argc==2 ? argv[1] : "hotel_data.bin";
+    Hotel hotel;
+    FILE* existing=std::fopen(dataPath,"rb");
+    if (existing) {
+        std::fclose(existing); Result loaded=hotel.load(dataPath); std::puts(loaded.message);
+        if (!loaded.ok) { std::puts("Dung lai de tranh ghi de file hong. Hay chon duong dan khac."); return 1; }
+    } else if (errno!=ENOENT) { std::perror("Khong the doc file du lieu"); return 1; }
+    std::puts("=== DAT PHONG KHACH SAN / DSA ===\n18 phong, 3 tang. Khoang luu tru [nhan, tra). Don vi gia: VND/dem.");
+    while (true) {
+        std::puts("\n1. So do phong theo tang\n2. Tim phong trong / loc / sap xep\n3. Dat phong\n4. Xem tat ca luot dat\n5. Lich su khach theo dien thoai\n6. Huy dat phong\n7. Hoan tac lan huy gan nhat\n8. Them danh sach cho\n9. Xem danh sach cho\n10. Xu ly danh sach cho\n11. Xoa yeu cau cho\n12. Them yeu cau dich vu\n13. Xem hang doi dich vu\n14. Hoan thanh dich vu uu tien cao nhat\n15. Luu du lieu\n0. Luu va thoat");
+        int choice;
+        if (!readIntInput("Chon: ",choice)) { if (std::feof(stdin)) { Result r=hotel.save(dataPath); if (!r.ok) { std::puts(r.message); return 1; } break; } continue; }
+        Result action=result(false,""); bool mutated=false;
+        if (choice==0) { Result r=hotel.save(dataPath); std::puts(r.message); return r.ok ? 0 : 1; }
+        if (choice==1) {
+            for (int f=0;f<FLOORS;++f) {
+                std::printf("Tang %d:\n",f+1);
+                for (int r=0;r<ROOMS_PER_FLOOR;++r) {
+                    const Room& room=hotel.rooms[f][r]; std::printf("  %d | %-8s | %lld VND/dem\n",room.id,typeName(room.type),room.price);
+                }
+            }
+        } else if (choice==2) {
+            int in,out,type,descending; long long min,max;
+            if (!readDates(in,out) || !readIntInput("Loai (0 tat ca, 1 Standard, 2 Deluxe, 3 Suite): ",type) ||
+                !readNumberInput("Gia toi thieu: ",min) || !readNumberInput("Gia toi da: ",max) || !readIntInput("Sap gia (0 tang, 1 giam): ",descending)) continue;
+            if (type<0 || type>3 || min<0 || max<min || (descending!=0 && descending!=1)) { std::puts("Bo loc khong hop le."); continue; }
+            Room* found[FLOORS*ROOMS_PER_FLOOR]; int n=hotel.queryRooms(in,out,type,min,max,descending==1,found,FLOORS*ROOMS_PER_FLOOR);
+            std::printf("Tim thay %d phong:\n",n);
+            for (int i=0;i<n;++i) std::printf("%d | %-8s | %lld VND/dem | Tong %lld VND / %d dem\n",found[i]->id,typeName(found[i]->type),found[i]->price,found[i]->price*(out-in),out-in);
+        } else if (choice==3) {
+            char guest[256],phone[128]; int id,in,out;
+            if (!readIntInput("Ma phong: ",id) || !readLine("Ten khach: ",guest,sizeof(guest)) || !readLine("Dien thoai: ",phone,sizeof(phone)) || !readDates(in,out)) continue;
+            action=hotel.book(id,guest,phone,in,out); mutated=action.ok;
+        } else if (choice==4 || choice==5) {
+            char phone[128]={};
+            if (choice==5 && !readLine("Dien thoai khach (khop chinh xac): ",phone,sizeof(phone))) continue;
+            int n=0;
+            for (Booking* b=hotel.bookingHead;b;b=b->next) if (choice==4 || !std::strcmp(phone,b->phone)) { printBooking(b); ++n; }
+            if (!n) std::puts("Chua co lich su phu hop.");
+        } else if (choice==6) {
+            int id; if (!readIntInput("Ma dat phong can huy: ",id)) continue;
+            action=hotel.cancel(id); mutated=action.ok;
+        } else if (choice==7) { action=hotel.undo(); mutated=action.ok;
+        } else if (choice==8) {
+            char guest[256],phone[128]; int in,out,type,priority; long long max;
+            if (!readLine("Ten khach: ",guest,sizeof(guest)) || !readLine("Dien thoai: ",phone,sizeof(phone)) || !readDates(in,out) ||
+                !readIntInput("Loai (0 tat ca, 1 Standard, 2 Deluxe, 3 Suite): ",type) || !readNumberInput("Gia toi da / dem: ",max) || !readIntInput("Uu tien (0 thuong, 1..5 VIP): ",priority)) continue;
+            action=hotel.enqueueWait(guest,phone,in,out,type,max,priority); mutated=action.ok;
+        } else if (choice==9) printWaits(hotel);
+        else if (choice==10) { action=hotel.processWaitlist(); mutated=action.ok;
+        } else if (choice==11) {
+            int id; if (!readIntInput("Ma yeu cau cho can xoa: ",id)) continue;
+            action=hotel.removeWait(id); mutated=action.ok;
+        } else if (choice==12) {
+            int id,urgency; char kind[128],note[512];
+            if (!readIntInput("Ma phong: ",id) || !readLine("Loai (cleaning/food/other): ",kind,sizeof(kind)) || !readLine("Ghi chu (co the de trong): ",note,sizeof(note)) || !readIntInput("Do khan (1..5): ",urgency)) continue;
+            action=hotel.requestService(id,kind,note,urgency); mutated=action.ok;
+        } else if (choice==13) printServices(hotel);
+        else if (choice==14) { action=hotel.processService(); mutated=action.ok;
+        } else if (choice==15) action=hotel.save(dataPath);
+        else std::puts("Lua chon khong hop le.");
+        if (action.message[0]) {
+            std::printf("%s%s",action.ok ? "OK: " : "LOI: ",action.message);
+            if (action.ok && action.id) std::printf(" (ID/so luong: %d)",action.id);
+            std::putchar('\n');
+        }
+        if (mutated) { Result saved=hotel.save(dataPath); if (!saved.ok) std::printf("CANH BAO: %s Thay doi hien chi o bo nho; dung muc 15 de thu lai.\n",saved.message); }
+    }
+    return 0;
 }
 #endif
