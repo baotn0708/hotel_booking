@@ -1,0 +1,4 @@
+Tron: 101 102 201 202
+Loc va sap giam: 202 301 102 201
+Huy va hoan tac: giu nguyen ban ghi lich su
+Phan phong: B nhan 101; A va C tiep tuc cho

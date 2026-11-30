@@ -1,0 +1,8 @@
+phase 0  total 9216  free 1793  busy 7423  errors 0
+phase 1  total 9180  free 2830  busy 6350  errors 0
+phase 2  total 9180  free 1757  busy 7423  errors 0
+allocated 1  A 101  waiting B  free 102
+63 orders: levels 6 -> 33, 126 checks
+255 orders: levels 8 -> 129, 510 checks
+1023 orders: levels 10 -> 513, 2046 checks
+4095 orders: levels 12 -> 2049, 8190 checks
