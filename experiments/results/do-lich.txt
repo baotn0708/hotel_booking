@@ -1,0 +1,13 @@
+0: array, 1: midpoint first, 2: increasing. Times in ns/query
+63 mode 0 (32886 queries) median 39.7; min 33.1 max 52.0
+63 mode 1 (32886 queries) median 19.0; min 14.6 max 22.5
+63 mode 2 (32886 queries) median 68.7; min 59.0 max 85.2
+255 mode 0 (33150 queries) median 104.5; min 94.8 max 130.5
+255 mode 1 (33150 queries) median 17.0; min 14.8 max 24.1
+255 mode 2 (33150 queries) median 170.9; min 156.9 max 202.7
+1023 mode 0 (34782 queries) median 334.3; min 323.6 max 344.4
+1023 mode 1 (34782 queries) median 33.7; min 31.5 max 34.9
+1023 mode 2 (34782 queries) median 743.8; min 729.8 max 815.9
+4095 mode 0 (40950 queries) median 2707.6; min 2700.2 max 2773.7
+4095 mode 1 (40950 queries) median 36.9; min 36.0 max 41.0
+4095 mode 2 (40950 queries) median 4778.9; min 4551.0 max 4955.7

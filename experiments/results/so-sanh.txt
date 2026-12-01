@@ -1,0 +1,10 @@
+n heap_insert heap_remove heap_total array_total
+8 10 17 27 28
+16 28 61 89 120
+32 59 172 231 496
+64 125 465 590 2016
+128 255 1161 1416 8128
+256 519 2833 3352 32640
+512 1042 6684 7726 130816
+Room 24 Booking 136 BookingNode 32 CancelNode 16
+WaitNode 152 WaitRequest 144 ServiceRequest 224 pointer 8
