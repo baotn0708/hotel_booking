@@ -1,0 +1,176 @@
+\section{Phân tích và thiết kế hệ thống}
+\Needspace{5\baselineskip}
+\subsection{Phân tích các thao tác nghiệp vụ}
+Với cùng một lượt đặt, ba thao tác dùng ba khóa khác nhau: mã phòng để tra lịch, mã đơn để hủy và số điện thoại để xem lịch sử khách. Bảng~\ref{tab:design-map} xác định cấu trúc phục vụ từng cách truy cập. Các cấu trúc dùng chung bản ghi đặt phòng thay vì lưu nhiều bản sao độc lập.
+
+\begin{exhibit}
+\captionof{table}{Quan hệ giữa yêu cầu truy cập và cấu trúc được lựa chọn}
+\label{tab:design-map}
+\begin{tabularx}{\linewidth}{@{}P{3.35cm}P{4.7cm}Y@{}}
+\toprule
+\hd{Đối tượng}&\hd{Thao tác chính}&\hd{Phương án lưu trữ}\\\midrule
+Danh mục phòng & Tìm theo mã, duyệt theo tầng & Ma trận bản ghi phòng\\
+Bộ lọc giá & Xác định đoạn theo loại và giá & Mảng con trỏ có thứ tự\\
+Lịch từng phòng & Tìm khoảng giao, chèn và xóa & Cây tìm kiếm theo ngày nhận có cực đại ngày trả\\
+Lịch sử & Thêm lượt mới, tra số điện thoại & Danh sách liên kết đơn\\
+Đơn đã hủy & Khôi phục lần hủy gần nhất & Ngăn xếp con trỏ đến đơn\\
+Khách chờ & Xét mức VIP và thứ tự đến & Đống cực đại cho VIP và hàng FIFO cho khách thường\\
+Dịch vụ & Lấy yêu cầu khẩn nhất & Đống cực đại riêng theo độ khẩn\\
+\bottomrule
+\end{tabularx}
+\end{exhibit}
+
+Đối với lịch đặt, một phương án đơn giản là dùng chung một danh sách để lưu mọi lượt của khách sạn. Khi kiểm tra một phòng, chương trình sẽ phải bỏ qua các lượt thuộc phòng khác và các lượt đã hủy. Với $B$ đơn trong lịch sử, truy vấn không tìm thấy xung đột phải duyệt đủ $B$ bản ghi. Tách cây theo phòng cho phép loại hai nhóm trên ngay từ lúc chọn chỉ mục.
+
+Đổi lại, mỗi lần cập nhật cần duy trì quan hệ giữa bản ghi lịch sử và chỉ mục thời gian. Hệ thống dùng một bản ghi cho mỗi lượt và lưu tham chiếu đến bản ghi đó trong cấu trúc phục vụ từng thao tác. Khi hủy đơn, chỉ nút trên cây bị xóa. Bản ghi lịch sử vẫn được giữ để phục vụ tra cứu và hoàn tác.
+
+\Needspace{5\baselineskip}
+\subsection{Biểu diễn danh mục phòng và thời gian}
+Hai chỉ số của mảng phòng là tầng $f$ và vị trí $j$ trên tầng, với $0\le f<3$ và $0\le j<6$. Phần tử tại $(f,j)$ có mã $100(f+1)+j+1$. Với mã dương $p$, phép ánh xạ ngược cho $f=\lfloor p/100\rfloor-1$ và $j=(p\bmod 100)-1$. Cả hai chỉ số phải thuộc miền xác định trước khi truy cập mảng. Ví dụ, mã 201 cho $f=1$, $j=0$, tức ô đầu tiên của tầng hai. Mã 207 cho $j=6$ nên bị từ chối vì mỗi tầng chỉ có sáu phòng.
+
+\begin{exhibit}
+\begin{tikzpicture}[x=2.05cm,y=1.38cm,font=\small]
+\foreach \k/\t/\c in {0/Standard/ink,1/Deluxe/sea,2/Suite/rust}{
+  \node[font=\bfseries,text=\c] at ({2*\k+.5},.9) {\t};
+  \foreach \f in {0,1,2}{
+    \foreach \j in {0,1}{
+      \pgfmathtruncatemacro{\r}{2*\k+\j}
+      \pgfmathtruncatemacro{\id}{100*(\f+1)+\r+1}
+      \pgfmathtruncatemacro{\gia}{(\k==0 ? 650 : (\k==1 ? 950 : 1500))+50*(\f+\j)}
+      \node[draw=\c!60,fill=\c!6,rounded corners=2pt,minimum width=1.93cm,minimum height=1.23cm,align=center] at (\r,-\f) {\textbf{\id}\\{\small\gia}};
+    }
+  }
+}
+\foreach \f in {0,1,2}{\node[anchor=east,text=slate] at (-.56,-\f) {$f=\f$};}
+\foreach \r in {0,...,5}{\node[below,text=slate] at (\r,-2.5) {$j=\r$};}
+\end{tikzpicture}
+\captionof{figure}{Mã phòng và đơn giá theo vị trí trong mảng, đơn vị nghìn đồng/đêm.}
+\label{fig:matrix}
+\end{exhibit}
+
+Hai cột liên tiếp thuộc cùng loại. Với $t=1+\lfloor j/2\rfloor$, giá cơ sở $g_t$ của Standard, Deluxe và Suite lần lượt là 650, 950 và 1\,500 nghìn đồng. Đơn giá tính theo nghìn đồng là
+\[
+ p(f,j)=g_t+50f+50(j\bmod 2).
+\]
+Công thức này tạo ra một số phòng cùng giá. Chẳng hạn, phòng 102 và 201 đều có giá 700\,000 đồng mỗi đêm. Vì vậy, một phép tìm kiếm theo giá phải trả về cả đoạn khóa bằng nhau. Trả về phần tử đầu tiên tìm thấy có thể làm mất một phòng trống nếu phòng còn lại đã có khách.
+
+Ngày được lưu bằng số ngày tính từ 01/01/2000. Miền biểu diễn là $[0,36\,889]$, tương ứng với các ngày đến hết 31/12/2100. Phép chuyển đổi kiểm tra số ngày trong tháng trước khi cộng dồn. Năm chia hết cho 100 chỉ là năm nhuận nếu chia hết cho 400. Trường hợp 29/02/2000 và 29/02/2100 vì thế có kết quả kiểm tra khác nhau.
+
+Khi sắp xếp theo giá, chương trình sao chép địa chỉ các phòng vào mảng phụ. Nếu hoán đổi trực tiếp các bản ghi trong ma trận, địa chỉ tính từ mã phòng sẽ không còn tương ứng với lịch của phòng đó.
+
+
+\Needspace{5\baselineskip}
+\subsection{Quan hệ giữa lịch sử, lịch phòng và các lần hủy}
+Danh sách liên kết đơn lưu các lượt đặt theo thứ tự tạo giảm dần. Mỗi nút chứa mã đơn, mã phòng, tên khách, số điện thoại, hai mốc ngày và cờ hiệu lực. Một lượt mới được nối vào đầu danh sách. Mỗi nút cây tìm kiếm nhị phân (BST) hoặc nút ngăn xếp hủy tham chiếu đến một bản ghi trong danh sách. Cách tổ chức liên kết cho phép giữ nguyên địa chỉ của bản ghi trong suốt thời gian sử dụng~\cite{morin}.
+
+\begin{exhibit}
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+\node[anchor=east,text=ink] (head) at (0,0) {Đầu danh sách};
+\node[good,minimum width=2.6cm] (a) at (1.9,0) {\textbf{Đơn 3}\\Phòng 102};
+\node[bad,minimum width=2.6cm] (b) at (5.3,0) {\textbf{Đơn 2}\\Đã hủy};
+\node[good,minimum width=2.6cm] (c) at (8.7,0) {\textbf{Đơn 1}\\Phòng 101};
+\node (nil) at (11,0) {$\varnothing$};
+\draw[link] (head)--(a);\draw[link] (a)--(b);\draw[link] (b)--(c);\draw[link] (c)--(nil);
+\node[cell] (t2) at (1.9,-2.05) {BST 102};
+\node[bad] (st) at (5.3,-2.05) {Đỉnh ngăn xếp};
+\node[cell] (t1) at (8.7,-2.05) {BST 101};
+\draw[link,dashed] (t2)--(a);\draw[link,dashed] (st)--(b);\draw[link,dashed] (t1)--(c);
+\end{tikzpicture}
+\captionof{figure}{Quan hệ tham chiếu sau khi hủy đơn 2. Nét liền nối các lượt đặt trong lịch sử, nét đứt chỉ các tham chiếu từ cây và ngăn xếp.}
+\label{fig:refs}
+\end{exhibit}
+
+Ký hiệu $H$ là tập mã đơn trong lịch sử, $A_r$ là tập mã đơn trên cây của phòng $r$ và $U$ là tập mã đơn trong ngăn xếp. Với trạng thái sinh ra từ các thao tác hợp lệ, các tập này thỏa mãn
+\begin{equation}\label{eq:partition}
+ H=U\cup\bigcup_{r\in\mathcal R}A_r,\qquad |H|=|U|+\sum_{r\in\mathcal R}|A_r|.
+\end{equation}
+Ví dụ, đơn 1 ở phòng 101, đơn 2 ở phòng 101 nhưng khác ngày, đơn 3 ở phòng 102. Bảng~\ref{tab:state-trace} theo dõi các tập mã khi hủy và khôi phục đơn 2. Dòng sau khi hủy tương ứng với Hình~\ref{fig:refs}.
+
+\begin{exhibit}
+\captionof{table}{Theo dõi bản ghi lịch sử, lịch phòng và ngăn xếp}
+\label{tab:state-trace}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\hd{Trạng thái}&$H$&$A_{101}$&$A_{102}$&$U$\\\midrule
+Trước khi hủy & $\{1,2,3\}$ & $\{1,2\}$ & $\{3\}$ & $\varnothing$\\
+Hủy đơn 2 & $\{1,2,3\}$ & $\{1\}$ & $\{3\}$ & $\{2\}$\\
+Khôi phục đơn 2 & $\{1,2,3\}$ & $\{1,2\}$ & $\{3\}$ & $\varnothing$\\
+\bottomrule
+\end{tabular}
+\end{exhibit}
+
+Ở cả ba trạng thái, lịch sử giữ nguyên các mã. Đơn 2 chỉ chuyển giữa cây của phòng và ngăn xếp. Nếu xóa đơn 2 khỏi $H$ khi hủy, ngăn xếp sẽ không còn bản ghi hợp lệ để khôi phục. Nếu giữ đơn 2 trong cả $A_{101}$ và $U$, phòng vẫn bị chiếm dù đơn đã hủy. Hai lỗi này đều vi phạm quan hệ ở~\eqref{eq:partition}.
+
+Khách thường được nối vào cuối một danh sách có con trỏ đầu và cuối. Khách VIP và yêu cầu dịch vụ nằm trong hai đống nhị phân riêng. Mỗi yêu cầu có mã để tra cứu và số thứ tự để xác định thời điểm đến tương đối. Hai trường này có vai trò khác nhau. Khi một yêu cầu bị rút, các yêu cầu còn lại giữ nguyên số thứ tự dù vị trí trong mảng có thể thay đổi.
+
+Yêu cầu đang chờ chưa có mã đơn đặt phòng và chưa thuộc $H$. Chỉ khi cấp phòng thành công, chương trình mới tạo bản ghi trong lịch sử rồi xóa yêu cầu tương ứng. Nhờ đó, một yêu cầu không đáp ứng được có thể được xét lại trong đợt sau.
+
+\Needspace{5\baselineskip}
+\subsection{Quy tắc chuyển trạng thái}
+\Needspace{4\baselineskip}
+\topic{Từ yêu cầu đến lượt đặt}
+Một yêu cầu đặt trực tiếp đã xác định mã phòng. Trước khi cấp mã đơn, chương trình phải kiểm tra dữ liệu khách, khoảng ngày, sự tồn tại của phòng và dung lượng lịch sử. Một yêu cầu chờ chưa gắn với phòng cụ thể nên bước đầu tiên của đợt phân phòng là tìm các phòng thỏa điều kiện. Cả hai quy trình đều phải qua cùng một phép kiểm tra lịch trước khi ghi nhận đơn.
+
+\begin{exhibit}
+\begin{tikzpicture}[font=\small]
+\node[cell] (direct) at (0,0) {Đặt trực tiếp};
+\node[cell] (waiting) at (0,-2.15) {Đang chờ};
+\node[cell] (select) at (4,-2.15) {Chọn phòng};
+\node[good,minimum width=2.6cm] (active) at (7.8,0) {Có hiệu lực};
+\node[bad,minimum width=2.6cm] (cancel) at (7.8,-3.3) {Đã hủy};
+\draw[link] (direct)--node[above]{Phòng hợp lệ và trống}(active);
+\draw[link] (waiting)--node[above]{Xét lượt}(select);
+\draw[link] (select.south) -- ++(0,-.65) -| (waiting.south);
+\node[font=\small] at (2,-3.5) {Chưa có phòng phù hợp};
+\draw[link] (select.north)--node[above,sloped]{Đặt thành công}(active.south west);
+\draw[link] ([xshift=-6mm]active.south)--node[left]{Hủy}([xshift=-6mm]cancel.north);
+\draw[link] ([xshift=6mm]cancel.north)--node[right]{Hoàn tác hợp lệ}([xshift=6mm]active.south);
+\end{tikzpicture}
+\captionof{figure}{Các bước tạo đơn và hai trạng thái của đơn đặt phòng.}
+\end{exhibit}
+
+Trên sơ đồ, khách đang chờ được giữ lại nếu không có phòng thích hợp. Yêu cầu bị rút khỏi hàng theo mã không làm thay đổi lịch sử đặt phòng. Trường hợp có phòng phù hợp nhưng lịch sử đã đầy, phép tạo đơn thất bại và yêu cầu cũng được giữ lại. Điều kiện xóa khỏi hàng sau khi phân phòng là kết quả tạo đơn thành công.
+
+\Needspace{4\baselineskip}
+\topic{Quan hệ giữa hủy đơn và phân phòng}
+Xét đơn cũ giữ phòng 101 trong khoảng $[10,13)$ và một khách đang chờ chính khoảng đó. Sau khi hủy đơn cũ, thứ tự hai lệnh tiếp theo làm thay đổi kết quả:
+
+\begin{exhibit}
+\captionof{table}{Hai thứ tự thao tác sau khi hủy cùng một đơn}
+\begin{tabularx}{\linewidth}{@{}P{4.6cm}Y@{}}
+\toprule
+\hd{Thứ tự lệnh}&\hd{Kết quả theo quy tắc xử lý}\\\midrule
+Hoàn tác rồi phân phòng & Đơn cũ chiếm lại phòng 101. Khách chờ không nhận được phòng này.\\
+Phân phòng rồi hoàn tác & Khách chờ nhận phòng 101. Hoàn tác bị từ chối vì trùng lịch; đơn cũ vẫn ở đỉnh ngăn xếp.\\
+\bottomrule
+\end{tabularx}
+\end{exhibit}
+
+Vì vậy, hủy đơn, hoàn tác và xét hàng chờ được tách thành các lệnh. Mỗi lần khôi phục đều tra lại lịch hiện tại, không sử dụng trạng thái phòng tại thời điểm hủy.
+
+\topic{Yêu cầu dịch vụ}
+Mỗi yêu cầu dịch vụ gắn với mã phòng, loại yêu cầu, ghi chú và độ khẩn. Mã phòng phải thuộc danh mục. Loại yêu cầu có thể là dọn phòng, phục vụ đồ ăn hoặc dịch vụ khác. Ghi chú có thể để trống và có độ dài tối đa 160 byte. Độ khẩn là số nguyên từ 1 đến 5. Khi hai yêu cầu cùng mức, yêu cầu được ghi nhận sớm hơn được thực hiện trước.
+
+Chương trình cấp mã yêu cầu sau khi kiểm tra dữ liệu và sức chứa của hàng. Lệnh xem chỉ đọc bản sao của hàng đợi, còn lệnh hoàn thành loại một yêu cầu khỏi đống gốc. Lịch sử đặt phòng không thay đổi khi thực hiện hai thao tác này. Do hệ thống chưa lưu giờ tiếp nhận và giờ hoàn thành, dữ liệu hiện có chỉ cho phép kiểm tra thứ tự phục vụ.
+
+\Needspace{8\baselineskip}
+\subsection{Lựa chọn phương án quản lý lịch}
+Xét một phòng có $n$ đơn hiệu lực trong miền quản lý dài $D$ đêm. Có thể lưu các đêm bằng mảng đánh dấu, lưu các khoảng trong một dãy tăng theo ngày nhận, hoặc tổ chức các khoảng trên cây. Để so sánh, giả sử yêu cầu cần kiểm tra $d$ đêm, đã biết vị trí của phòng và chỉ cần kết luận có giao nhau hay không.
+
+\begin{exhibit}
+\captionof{table}{Các phương án tra lịch một phòng với các đơn không giao nhau}
+\begin{tabularx}{\linewidth}{@{}Yccc@{}}
+\toprule
+\hd{Cấu trúc}&\hd{Tra lịch}&\hd{Cập nhật}&\hd{Bộ nhớ}\\\midrule
+Mảng đánh dấu đêm & $O(d)$ & $O(d)$ & $O(D)$\\
+Mảng khoảng có thứ tự & $O(\log(n+1))$ & $O(n+1)$ & $O(n)$\\
+Cây tìm kiếm khoảng & $O(h+1)$ & $O(h+1)$ & $O(n)$\\
+\bottomrule
+\end{tabularx}
+\end{exhibit}
+
+Đối với dãy đã sắp xếp, có thể tìm vị trí đầu tiên có ngày nhận không nhỏ hơn $s$. Chỉ cần kiểm tra phần tử ở vị trí đó và phần tử liền trước. Thật vậy, nếu phần tử liền trước đã kết thúc không muộn hơn $s$, các khoảng phía trước nó cũng đã kết thúc do chúng không giao nhau. Nếu phần tử đầu tiên từ $s$ trở đi bắt đầu tại hoặc sau $e$, các phần tử phía sau cũng không thể giao với truy vấn.
+
+Như vậy, tính chất các đơn trong một phòng không giao nhau cho phép dùng một chỉ mục đơn giản hơn cây khoảng. Ưu điểm của cây trong cài đặt này là không phải dịch một đoạn mảng khi thêm hoặc xóa giữa lịch. Hạn chế là số mức phụ thuộc thứ tự chèn. Với danh mục nhỏ và lịch ít cập nhật, dãy có thứ tự vẫn là phương án đáng xét. Phép đo quét mảng ở Chương 5 chỉ dùng làm đối chứng tuần tự, không đo phương án tìm hai phần tử kề vừa nêu.
+
+Bảng trên chỉ xét lịch một phòng. Lệnh hủy còn phải tìm mã đơn trong lịch sử trước khi xóa nút cây; chi phí này được cộng riêng ở Chương 4.

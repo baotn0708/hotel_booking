@@ -1,0 +1,87 @@
+\section{Tổng quan đề tài}
+\label{sec:tong-quan}
+\Needspace{5\baselineskip}
+\subsection{Lý do lựa chọn đề tài}
+Trong bài toán đặt phòng, trạng thái trống của một phòng phụ thuộc vào khoảng ngày cần thuê. Chỉ lưu một cờ trống hoặc bận không đủ để xử lý các lượt đặt trong tương lai. Chương trình còn phải giữ lịch sử sau khi hủy đơn, xét khách chờ theo thứ tự và xử lý dịch vụ theo độ khẩn.
+
+Các yêu cầu này tương ứng với những nội dung của học phần Cấu trúc dữ liệu và giải thuật. Nhóm chọn đề tài để thực hành cài đặt mảng, danh sách liên kết, cây tìm kiếm, ngăn xếp và hàng đợi bằng C++, rồi kiểm tra cách phối hợp chúng trong một chương trình dòng lệnh.
+
+\Needspace{5\baselineskip}
+\subsection{Phát biểu bài toán}
+Xét một khách sạn có tập phòng $\mathcal R$. Mỗi phòng $r$ có một mã duy nhất, loại phòng $\tau_r$, đơn giá một đêm $p_r$ và tập các lượt đặt còn hiệu lực $L_r$. Một lượt đặt xác định ngày nhận $a$, ngày trả $b$ và thông tin của khách. Đơn vị thời gian nhỏ nhất là một đêm. Khoảng $[a,b)$ chiếm các đêm từ $a$ đến $b-1$, do đó một lượt đặt hợp lệ phải có $a<b$.
+
+Một truy vấn tìm phòng gồm ngày nhận $s$, ngày trả $e$, tập loại phòng chấp nhận $D$ và hai cận giá $p_{\min},p_{\max}$. Kết quả là tập
+\begin{equation}\label{eq:spec}
+\begin{split}
+\mathcal F=\{r\in\mathcal R\mid\ &\tau_r\in D,\quad p_{\min}\le p_r\le p_{\max},\\
+&\forall [a,b)\in L_r,\quad b\le s\ \lor\ e\le a\}.
+\end{split}
+\end{equation}
+Chương trình sắp các phòng thuộc $\mathcal F$ theo đơn giá tăng hoặc giảm. Tổng tiền của phòng $r$ trong khoảng yêu cầu bằng $(e-s)p_r$. Chi phí dịch vụ không thuộc giá trị này.
+
+\begin{exhibit}
+\begin{tikzpicture}[x=1.65cm,y=.82cm,font=\small]
+\foreach \d in {10,...,15}{
+  \draw[ink!20] (\d,0.4)--(\d,-3.25);
+  \node[above,text=ink] at (\d,.4) {\d/12};}
+\foreach \y/\a/\b/\col/\name in {-0.25/10/13/ink/Lịch hiện có,-1.5/12/14/rust/Yêu cầu 1,-2.75/13/15/sea/Yêu cầu 2}{
+  \node[anchor=east] at (9.72,\y) {\name};
+  \draw[\col,line width=4pt] (\a,\y)--(\b,\y);
+  \fill[\col] (\a,\y) circle (3.5pt);
+  \draw[\col,fill=white,line width=1.2pt] (\b,\y) circle (3.5pt);}
+\end{tikzpicture}
+\captionof{figure}{Hai yêu cầu đối với phòng đã được đặt từ 10 đến 13/12.}
+\label{fig:ngay}
+\end{exhibit}
+
+Trong Hình~\ref{fig:ngay}, yêu cầu thứ nhất chiếm các đêm 12 và 13/12. Đêm 12 đã có khách nên phòng bị loại khỏi $\mathcal F$. Yêu cầu thứ hai bắt đầu đúng ngày trả của lượt trước. Khi đó $b=s=13$, điều kiện $b\le s$ trong~\eqref{eq:spec} đúng. Nếu coi ngày trả là một đêm lưu trú, chương trình sẽ từ chối nhầm yêu cầu này.
+
+\Needspace{5\baselineskip}
+\subsection{Mục tiêu của đề tài}
+Bài tập lớn có ba mục tiêu: chọn cấu trúc phù hợp với từng thao tác, tự cài đặt bằng mảng và con trỏ, và đánh giá tính đúng cùng chi phí thực hiện. Các tình huống ở Bảng~\ref{tab:goals} được dùng để cụ thể hóa những mục tiêu này.
+
+\begin{exhibit}
+\captionof{table}{Tình huống đặt phòng và nội dung môn học cần vận dụng}
+\label{tab:goals}
+\begin{tabularx}{\linewidth}{@{}Y Y@{}}
+\toprule
+\hd{Tình huống}&\hd{Vấn đề cần giải quyết}\\\midrule
+Phòng 101 đã được đặt từ 10 đến 13/12; khách mới muốn nhận ngày 13/12. & Biểu diễn khoảng nửa mở và tra lịch để chấp nhận hai lượt sát nhau.\\
+Hai phòng cùng giá 700\,000 đồng đều còn trống. & Tìm đủ đoạn khóa bằng nhau, không dừng ở một kết quả bất kỳ.\\
+Hủy đơn 1, sau đó hủy đơn 2. & Dùng ngăn xếp để xét khôi phục đơn 2 trước; vẫn giữ cả hai đơn trong lịch sử.\\
+Hai yêu cầu dịch vụ cùng độ khẩn. & Kết hợp mức ưu tiên với thứ tự đến để xác định yêu cầu được xử lý trước.\\
+\bottomrule
+\end{tabularx}
+\end{exhibit}
+
+Chương 2 trình bày nguyên lý và ví dụ thao tác. Chương 3 xác định dữ liệu, quan hệ và quy tắc xử lý. Chương 4 đối chiếu các quy tắc với cài đặt; Chương 5 kiểm tra bằng các ca thử và phép đo.
+
+\Needspace{5\baselineskip}
+\subsection{Yêu cầu chức năng và giới hạn của mô hình}
+Mỗi yêu cầu đặt trực tiếp chỉ định một phòng cụ thể. Yêu cầu chờ chỉ quy định loại phòng và giá tối đa, vì tại thời điểm đăng ký chưa có phòng phù hợp. Sự khác biệt này quyết định thời điểm gán mã phòng. Với yêu cầu chờ, mã phòng chỉ được xác lập sau khi phân phòng thành công.
+
+\begin{exhibit}
+\captionof{table}{Đặc tả các thao tác trên dữ liệu đặt phòng}
+\begin{tabularx}{\linewidth}{@{}P{3.1cm}P{4.35cm}Y@{}}
+\toprule
+\hd{Thao tác}&\hd{Dữ liệu đầu vào}&\hd{Kết quả hoặc thay đổi trạng thái}\\\midrule
+Tra danh mục & Lệnh xem danh mục & Hiển thị mã, loại và đơn giá theo tầng.\\
+Tìm phòng & Ngày nhận, ngày trả, loại, giá, chiều sắp xếp & Trả về các phòng thỏa~\eqref{eq:spec} và tổng tiền tương ứng.\\
+Đặt phòng & Mã phòng, thông tin khách, khoảng ngày & Cấp mã đơn mới nếu phòng còn trống và dữ liệu hợp lệ.\\
+Tra lịch sử & Số điện thoại & Liệt kê các đơn khớp số, gồm cả đơn đã hủy.\\
+Hủy và hoàn tác & Mã đơn khi hủy, đỉnh ngăn xếp khi hoàn tác & Loại hoặc đưa lại một lượt vào lịch của phòng theo điều kiện ở Chương 4.\\
+Xét hàng chờ & Khoảng ngày, loại, giá tối đa, mức ưu tiên & Tạo đơn cho yêu cầu được đáp ứng và giữ lại yêu cầu còn chờ.\\
+Xử lý dịch vụ & Phòng, loại dịch vụ, ghi chú, độ khẩn & Lấy yêu cầu khẩn nhất, xét thứ tự đến khi cùng mức.\\
+\bottomrule
+\end{tabularx}
+\end{exhibit}
+
+Chương trình phục vụ thao tác của một nhân viên trên một máy. Khách sạn có ba tầng, mỗi tầng sáu phòng. Danh mục phòng và giá theo đêm được xác định khi khởi tạo. Chương trình lưu tối đa 10\,000 lượt đặt. Hai nhóm khách thường và VIP có tổng cộng 512 chỗ chờ. Hàng dịch vụ có dung lượng riêng là 512 yêu cầu.
+
+Lịch sử trong chương trình là lịch sử các lượt đặt, bao gồm lượt còn hiệu lực và lượt đã hủy. Chương trình chưa theo dõi việc khách thực tế nhận hoặc trả phòng. Việc tra lịch sử sử dụng số điện thoại được nhập khi đặt phòng.
+
+\Needspace{5\baselineskip}
+\subsection{Phạm vi cài đặt}
+Các thao tác nghiệp vụ được cài đặt bằng C++17. Chương trình sử dụng mảng một chiều, mảng hai chiều và các nút cấp phát động. Mảng ký tự lưu tên, số điện thoại và ghi chú. Các thao tác nối nút, cập nhật cây, duy trì đống, sắp xếp và tìm kiếm đều do nhóm cài đặt. Thư viện chuẩn phục vụ nhập xuất, chuyển đổi số và xử lý chuỗi ký tự.
+
+Dịch vụ được đánh giá theo thứ tự xử lý yêu cầu. Thời gian chờ thực tế còn phụ thuộc vào số nhân viên và thời lượng thực hiện mỗi dịch vụ, hai đại lượng nằm ngoài phạm vi đề tài.

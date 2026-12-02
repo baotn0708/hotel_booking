@@ -1,0 +1,291 @@
+\section{Cơ sở lý thuyết}
+\Needspace{5\baselineskip}
+\subsection{Đặc tả thao tác và phân tích chi phí}
+Một kiểu dữ liệu trừu tượng xác định tập giá trị và các thao tác được phép thực hiện trên tập giá trị đó. Cùng một kiểu dữ liệu có thể được cài đặt theo nhiều cách. Chẳng hạn, một hàng đợi ưu tiên cần hai phép cơ bản là thêm yêu cầu và lấy yêu cầu có mức ưu tiên cao nhất. Mảng chưa sắp xếp và đống nhị phân cùng thực hiện được hai phép này nhưng phân bổ chi phí khác nhau giữa lúc thêm và lúc lấy~\cite{morin}.
+
+Để so sánh các phương án, trước hết cần quy định kích thước đầu vào. Khi tìm đơn theo mã, kích thước thích hợp là tổng số đơn đã ghi nhận. Khi tìm một khoảng trống trên lịch của phòng cụ thể, kích thước liên quan chỉ là số lượt có hiệu lực của phòng đó. Sử dụng chung một ký hiệu cho hai đại lượng sẽ làm mất ý nghĩa của việc tách lịch theo phòng.
+
+\Needspace{4\baselineskip}
+\topic{Cận tiệm cận và trường hợp xấu nhất}
+Với hai hàm chi phí không âm $f(n)$ và $g(n)$, ký hiệu $f(n)=O(g(n))$ có nghĩa là tồn tại $c>0$ và $n_0$ sao cho $f(n)\le c\,g(n)$ với mọi $n\ge n_0$. Nếu đồng thời có một cận dưới cùng bậc, tức $c_1g(n)\le f(n)\le c_2g(n)$ với $c_1,c_2>0$ khi $n$ đủ lớn, ta viết $f(n)=\Theta(g(n))$.
+
+Xét việc tìm mã trong dãy $(8,5,3,1)$ bằng cách duyệt từ trái sang phải. Bảng~\ref{tab:linear-trace} ghi đúng các phần tử được so sánh, không tính thời gian đọc hoặc in dữ liệu.
+
+\begin{exhibit}
+\captionof{table}{Số phép so sánh khi tìm tuần tự trên bốn mã}
+\label{tab:linear-trace}
+\begin{tabular}{@{}lcl@{}}
+\toprule
+\hd{Mã cần tìm}&\hd{Số phép so sánh}&\hd{Các mã được xét}\\\midrule
+8 & 1 & 8\\
+3 & 3 & $8\to5\to3$\\
+9 & 4 & $8\to5\to3\to1$; không tìm thấy\\
+\bottomrule
+\end{tabular}
+\end{exhibit}
+
+Với $n$ mã, trường hợp không tìm thấy phải xét đủ $n$ phần tử, nên chi phí xấu nhất là $\Theta(n)$. Nếu chỉ xét các truy vấn thành công và mỗi vị trí có cùng xác suất, số phép so sánh trung bình là $(1+\cdots+n)/n=(n+1)/2$. Với dãy trên, giá trị đó là $2{,}5$. Đây là kết quả dưới giả thiết truy vấn đều, không phải số phép so sánh của mọi lần tìm~\cite[mục 1.3]{morin}.
+
+\Needspace{4\baselineskip}
+\topic{Bộ nhớ lưu trữ và bộ nhớ phụ}
+Bộ nhớ lưu trữ được duy trì giữa các thao tác, gồm các bản ghi và liên kết dùng làm chỉ mục. Bộ nhớ phụ chỉ tồn tại trong quá trình tính toán, chẳng hạn mảng dùng để trộn hai dãy hoặc các khung gọi hàm đệ quy. Ví dụ, tìm khóa 7 trên đường $4\to6\to7$ bằng đệ quy có lúc giữ đồng thời ba lời gọi. Nếu đường dài nhất có $h$ nút và mỗi lời gọi dùng lượng bộ nhớ cố định, ngăn xếp lời gọi cần $O(h)$ bộ nhớ phụ.
+
+\Needspace{5\baselineskip}
+\subsection{Mảng và danh sách liên kết đơn}
+\Needspace{4\baselineskip}
+\topic{Truy cập theo chỉ số}
+Mảng gồm các phần tử cùng kiểu đặt liên tiếp trong bộ nhớ~\cite[mục 1.4]{morin}. Với mảng hai chiều có $m$ cột lưu theo hàng, chỉ số bắt đầu từ 0, vị trí tương đối của phần tử $(i,j)$ trong dãy ô nhớ là $im+j$. Nếu mỗi phần tử chiếm $b$ byte và địa chỉ đầu là $A$, địa chỉ phần tử cần tra bằng
+\[
+ A+(im+j)b.
+\]
+Số phép toán để tính địa chỉ không phụ thuộc vào số phần tử. Đây là cơ sở cho chi phí truy cập $O(1)$ khi biết hai chỉ số. Tìm theo một thuộc tính chưa có ánh xạ sang chỉ số, chẳng hạn tên khách, vẫn có thể phải duyệt toàn bộ mảng.
+
+\begin{exhibit}
+\begin{tikzpicture}[x=1.42cm,y=1cm,font=\small]
+\foreach \j in {0,1,2,3}{
+ \foreach \i in {0,1}{
+ \pgfmathtruncatemacro{\k}{4*\i+\j}
+ \ifnum\k=6 \def\bg{sea!18}\else\def\bg{mist}\fi
+ \draw[draw=ink!65,fill=\bg] (\j,-\i) rectangle ++(1,-.86);
+ \node at (\j+.5,-\i-.43) {$a_{\i\j}$};
+ \draw[draw=ink!65,fill=\bg] (\k-2,-2.7) rectangle ++(1,-.86);
+ \node at (\k-1.5,-3.13) {$a_{\i\j}$};
+ \node[below,text=slate] at (\k-1.5,-3.6) {\k};
+ }}
+\node[anchor=east] at (-.2,-.93) {Ma trận};
+\draw[link] (2.5,-1.86) -- (4.5,-2.67);
+\end{tikzpicture}
+\captionof{figure}{Vị trí của phần tử hàng 1, cột 2 trong mảng có bốn cột.}
+\label{fig:array-offset}
+\end{exhibit}
+
+Trong Hình~\ref{fig:array-offset}, ô $(1,2)$ có vị trí $1\cdot4+2=6$. Nếu minh họa bằng phần tử 4 byte, địa chỉ của ô này cách đầu mảng $6\cdot4=24$ byte. Giá trị 4 byte chỉ dùng cho ví dụ, không phải kích thước bản ghi phòng.
+
+Khi thêm phần tử vào vị trí $i$ của mảng đang có $n$ phần tử, nếu phải duy trì thứ tự và không để lại ô trống thì $n-i$ phần tử phía sau cần được dịch sang phải. Chi phí này đáng kể đối với lịch có nhiều lần chèn vào giữa các lượt đã đặt. Với danh mục phòng cố định, thao tác thường gặp lại là đọc một phần tử theo mã. Hai cách sử dụng dẫn đến hai tiêu chí lựa chọn cấu trúc khác nhau.
+
+\Needspace{4\baselineskip}
+\topic{Liên kết giữa các bản ghi}
+Một nút danh sách liên kết đơn gồm phần dữ liệu và con trỏ tới nút kế tiếp~\cite[mục 3.1]{morin}. Danh sách rỗng có con trỏ đầu bằng rỗng. Để chèn một nút mới vào đầu danh sách, trước hết gán liên kết của nút mới tới đầu cũ rồi thay con trỏ đầu. Trình tự này giữ đường truy cập đến tất cả các phần tử cũ.
+
+\begin{exhibit}
+\begin{tikzpicture}[x=3.05cm,y=1cm,font=\small]
+\node[anchor=east] (h) at (0,0) {Đầu};
+\node[cell] (a) at (.55,0) {Đơn 8};
+\node[cell] (b) at (1.55,0) {Đơn 5};
+\node[cell] (c) at (2.55,0) {Đơn 3};
+\node (e) at (3.35,0) {$\varnothing$};
+\node[good] (n) at (.55,1.55) {Đơn 9};
+\draw[link] (a)--(b);\draw[link] (b)--(c);\draw[link] (c)--(e);
+\draw[link,dashed,slate] (h)--(a);
+\draw[link,sea] (n)--node[right]{1}(a);
+\draw[link,sea] (h.north)|-node[above,pos=.76]{2}(n.west);
+\end{tikzpicture}
+\captionof{figure}{Chèn đầu danh sách. Nét đứt biểu diễn con trỏ đầu trước khi cập nhật.}
+\end{exhibit}
+
+Với danh sách trên, chèn đơn 9 thực hiện hai phép gán theo thứ tự:
+\[
+ \texttt{newNode->next = head},\qquad \texttt{head = newNode}.
+\]
+Nếu gán \code{head} trước rồi dùng nó làm \code{next}, nút mới sẽ trỏ về chính nó. Khi xóa đơn 5, cần cho đơn 8 trỏ sang đơn 3 rồi mới giải phóng nút 5. Cập nhật liên kết tốn $O(1)$ nếu đã biết nút 8; tìm nút đó từ đầu danh sách vẫn có thể tốn $O(n)$.
+
+Đối với dữ liệu được nhiều cấu trúc cùng tham chiếu, việc giữ ổn định địa chỉ bản ghi có ý nghĩa đặc biệt. Chèn một phần tử mới vào đầu không thay đổi địa chỉ các nút đang tồn tại. Đổi lại, mỗi bản ghi cần thêm bộ nhớ cho con trỏ và không thể được truy cập trực tiếp bằng số thứ tự của nó trong danh sách.
+
+\Needspace{5\baselineskip}
+\subsection{Ngăn xếp và hàng đợi}
+Ngăn xếp cho phép thêm và lấy phần tử ở cùng một đầu gọi là đỉnh. Nếu ba phần tử $a,b,c$ được đưa vào theo thứ tự đó rồi lấy ra liên tiếp, kết quả là $c,b,a$. Quy tắc vào sau ra trước (LIFO) phù hợp với một chuỗi thao tác cần được hoàn tác theo thứ tự ngược. Với cài đặt danh sách liên kết, đỉnh ngăn xếp tương ứng với đầu danh sách nên cả thêm, xem đỉnh và lấy đỉnh đều có chi phí $O(1)$~\cite{morin}.
+
+Cần phân biệt phép xem đỉnh và phép lấy đỉnh. Phép thứ nhất trả về phần tử kế tiếp mà không thay đổi cấu trúc. Phép thứ hai còn loại phần tử đó khỏi ngăn xếp. Nếu thao tác hoàn tác phụ thuộc vào một điều kiện có thể thay đổi, chương trình phải kiểm tra điều kiện bằng phần tử đang ở đỉnh trước khi loại nó.
+
+Hàng đợi thông thường sử dụng hai đầu khác nhau. Phần tử mới nối vào cuối, còn phần tử được lấy ra ở đầu. Với cùng dãy $a,b,c$, thứ tự lấy là $a,b,c$ theo nguyên tắc vào trước ra trước (FIFO). Lưu đồng thời con trỏ đầu và cuối cho phép thực hiện cả hai thao tác trong thời gian hằng số. Nếu chỉ giữ con trỏ đầu, thao tác nối cuối sẽ phải đi qua toàn bộ danh sách.
+
+\begin{exhibit}
+\begin{tikzpicture}[x=2.15cm,y=1cm,font=\small]
+\foreach \y/\t in {0/Ngăn xếp,-1.75/Hàng đợi}{
+\node[anchor=east] at (-.95,\y) {\t};
+\foreach \x/\a in {0/a,1/b,2/c}{\node[cell,minimum width=1.6cm] at (\x,\y) {$\a$};}}
+\draw[link,sea] (3.55,.22)--node[above]{Thêm}(2.4,.22);
+\draw[link] (2.4,-.22)--node[below]{Lấy}(3.55,-.22);
+\draw[link,sea] (3.55,-1.75)--node[above]{Thêm}(2.4,-1.75);
+\draw[link] (-.4,-1.75)--(-.89,-1.75) node[below,midway]{Lấy};
+\end{tikzpicture}
+\captionof{figure}{Vị trí thêm và lấy phần tử của ngăn xếp và hàng đợi.}
+\end{exhibit}
+
+Có thể phân biệt LIFO và FIFO bằng cùng một chuỗi thao tác, như Bảng~\ref{tab:stackqueue}. Các dãy được viết theo thứ tự lấy ra.
+\begin{exhibit}
+\captionof{table}{Thực hiện cùng thao tác trên ngăn xếp và hàng đợi}
+\label{tab:stackqueue}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\hd{Thao tác}&\hd{Ngăn xếp}&\hd{Hàng đợi}\\\midrule
+Thêm A, B & B, A & A, B\\
+Lấy một phần tử & Lấy B; còn A & Lấy A; còn B\\
+Thêm C & C, A & B, C\\
+Lấy đến khi rỗng & C rồi A & B rồi C\\
+\bottomrule
+\end{tabular}
+\end{exhibit}
+Sau hàng cuối của bảng, hàng đợi phải có cả \code{head} và \code{tail} bằng \code{nullptr}. Nếu chỉ đặt lại \code{head}, \code{tail} sẽ trỏ đến nút C đã bị giải phóng.
+
+\Needspace{5\baselineskip}
+\subsection{Cây tìm kiếm nhị phân và chỉ mục khoảng}
+\Needspace{4\baselineskip}
+\topic{Thứ tự khóa và chiều cao cây}
+Đối với cây tìm kiếm nhị phân có khóa phân biệt, mọi khóa bên trái một nút nhỏ hơn khóa của nút đó và mọi khóa bên phải lớn hơn. Duyệt theo thứ tự trái, gốc, phải cho dãy khóa tăng dần. Để tìm một khóa cụ thể, sau mỗi phép so sánh chỉ cần tiếp tục trong một cây con.
+
+Quy ước $h$ là số mức của cây, với cây rỗng có 0 mức. Mức thứ $k$ chứa tối đa $2^{k-1}$ nút nên cây có $h$ mức chứa không quá $2^h-1$ nút. Với $n>0$ nút, suy ra
+\begin{equation}\label{eq:height}
+ \left\lceil \log_2(n+1)\right\rceil \le h \le n.
+\end{equation}
+Cận dưới đạt được khi các mức được lấp đầy từ trên xuống. Cận trên đạt được khi mỗi nút trong, kể cả gốc, chỉ có một con. Chi phí tìm, chèn hoặc xóa theo khóa là $O(h)$ đối với cây không rỗng. Không có bảo đảm về chi phí lôgarit nếu cây không được cân bằng~\cite{morin}.
+
+\begin{exhibit}
+\begin{tikzpicture}[x=.92cm,y=.77cm,font=\small,k/.style={circle,minimum size=6mm,inner sep=1pt,draw=ink,fill=mist}]
+\foreach \i/\x/\y in {4/0/0,2/-1.6/-1.25,6/1.6/-1.25,1/-2.4/-2.5,3/-.8/-2.5,5/.8/-2.5,7/2.4/-2.5}{\node[k] (a\i) at (\x,\y) {\i};}
+\foreach \i/\j in {4/2,4/6,2/1,2/3,6/5,6/7}{\draw[link] (a\i)--(a\j);}
+\foreach \i in {1,...,7}{\node[k] (b\i) at ({4.4+1.04*(\i-1)},{-.53*(\i-1)}) {\i};}
+\foreach \i/\j in {1/2,2/3,3/4,4/5,5/6,6/7}{\draw[link] (b\i)--(b\j);}
+\node at (0,-4.1) {Chèn $4,2,1,3,6,5,7$};
+\node at (7.6,-4.1) {Chèn $1,2,3,4,5,6,7$};
+\end{tikzpicture}
+\captionof{figure}{Hai thứ tự chèn cùng bảy khóa tạo cây có ba mức và bảy mức.}
+\label{fig:bst-orders}
+\end{exhibit}
+
+Tìm khóa 7 trên cây trái ở Hình~\ref{fig:bst-orders} xét các nút $4\to6\to7$, còn cây phải xét đủ $1\to2\to\cdots\to7$. Cả hai cây chứa cùng dữ liệu nhưng cần lần lượt ba và bảy lần so sánh. Vì vậy, không thể thay $O(h)$ bằng $O(\log n)$ nếu chưa có điều kiện cân bằng.
+
+\Needspace{4\baselineskip}
+\topic{Tìm kiếm theo khoảng}
+Xét hai lịch chỉ có một lượt đặt, lần lượt là $[2,4)$ và $[2,9)$. Truy vấn $[6,8)$ không giao với lịch thứ nhất nhưng giao với lịch thứ hai. Cả hai đơn đều có khóa ngày nhận bằng 2. Ví dụ này cho thấy so sánh duy nhất ngày nhận tại một nút chưa đủ để kết luận giao nhau.
+
+Có thể bổ sung ngày kết thúc lớn nhất bên dưới mỗi nút để loại sớm cây con chỉ chứa các lượt đã kết thúc. Cách tổ chức này thường được gọi là cây khoảng~\cite{interval}. Nếu ký hiệu đầu phải lớn nhất của cây con là $M$, mọi khoảng trong cây con đó kết thúc không muộn hơn $M$. Với truy vấn bắt đầu ở $s$, điều kiện $M\le s$ đủ để loại cả cây con khi các khoảng là nửa mở. Đối với khoảng đóng, trường hợp bằng nhau vẫn có một điểm chung. Quy ước đầu mút vì vậy ảnh hưởng đến cả kiểm tra tại một nút và quyết định bỏ qua cây con.
+
+\Needspace{5\baselineskip}
+\subsection{Hàng đợi ưu tiên và đống nhị phân}
+Một hàng đợi ưu tiên cần quy tắc so sánh đủ để chọn phần tử tiếp theo. Nếu chỉ so sánh độ khẩn, hai yêu cầu có cùng mức được xem là tương đương. Để giữ thứ tự đến, có thể dùng khóa ghép $(p,-q)$, trong đó $p$ là độ khẩn và $q$ là số thứ tự tăng dần. Lấy khóa lớn nhất theo thứ tự từ điển sẽ ưu tiên độ khẩn cao hơn và chọn yêu cầu đến trước khi cùng độ khẩn.
+
+Đống nhị phân cực đại là cây nhị phân đầy đủ ở tất cả các mức, có thể trừ mức cuối được lấp từ trái sang phải. Khóa tại mỗi nút không nhỏ hơn khóa của các con. Suy ra khóa lớn nhất nằm ở gốc. Hai cây con của cùng một nút không có quan hệ thứ tự toàn phần với nhau, nên duyệt mảng đống từ đầu đến cuối không bảo đảm thu được đúng thứ tự phục vụ.
+
+\begin{exhibit}
+\begin{tikzpicture}[font=\small]
+\node[good] (r) at (0,0) {B: $(5,-2)$};
+\node[cell] (l) at (-1.8,-1.3) {D: $(5,-4)$};
+\node[cell] (q) at (1.8,-1.3) {C: $(3,-3)$};
+\node[cell] (a) at (-1.8,-2.6) {A: $(1,-1)$};
+\draw[link] (r)--(l);\draw[link] (r)--(q);\draw[link] (l)--(a);
+\node[anchor=west,align=left] at (3.8,-.9) {Mảng: B, D, C, A\\Chỉ số: 0, 1, 2, 3\\[6pt]Phục vụ: B, D, C, A};
+\node[anchor=west,align=left] at (3.8,-2.25) {B đứng trước D vì đến sớm hơn.\\A là con của D: $3=2\cdot1+1$.};
+\end{tikzpicture}
+\captionof{figure}{Đống cực đại với khóa (độ khẩn, âm thứ tự đến).}
+\label{fig:heap-theory}
+\end{exhibit}
+
+Sau khi lấy B và điều chỉnh, mảng trở thành D, A, C. Phần tử A đứng trước C trong mảng nhưng có độ khẩn thấp hơn; lần lấy kế tiếp vẫn là D rồi C. Ví dụ này phân biệt thứ tự lưu trong mảng với thứ tự phục vụ. Các phép điều chỉnh cụ thể được trình bày ở Chương 4~\cite[mục 10.1]{morin}.
+
+\begin{exhibit}
+\captionof{table}{Chi phí duy trì hàng đợi ưu tiên có $m$ phần tử}
+\label{tab:priority}
+\begin{tabularx}{\linewidth}{@{}Yccc@{}}
+\toprule
+\hd{Cấu trúc}&\hd{Thêm}&\hd{Xem cực đại}&\hd{Lấy cực đại}\\\midrule
+Mảng chưa sắp xếp & $O(1)$ & $O(m)$ & $O(m)$\\
+Mảng tăng theo khóa & $O(m)$ & $O(1)$ & $O(1)$\\
+Đống nhị phân & $O(\log(m+1))$ & $O(1)$ & $O(\log(m+1))$\\
+\bottomrule
+\end{tabularx}
+\end{exhibit}
+
+Bảng~\ref{tab:priority} xét mảng còn chỗ trống và phép lấy trên hàng không rỗng. Với mảng chưa sắp xếp, phần tử cực đại có thể ở bất kỳ vị trí nào. Sau khi tìm được nó, có thể đưa phần tử cuối vào chỗ vừa bỏ vì số thứ tự đến đã được lưu trong khóa. Nếu thêm đủ $m$ yêu cầu rồi xử lý hết, tổng số lần so sánh khi quét mảng là
+\begin{equation}\label{eq:scan}
+ (m-1)+(m-2)+\cdots+1=\frac{m(m-1)}{2}.
+\end{equation}
+Đối với đống, mỗi lần chèn hoặc lấy gốc chỉ cần điều chỉnh dọc một nhánh. Tổng chi phí của cùng chuỗi thao tác có cận $O(m\log(m+1))$. Cận tiệm cận chưa cho biết chênh lệch trên hàng ngắn. Thí nghiệm ở Chương 5 kiểm tra trực tiếp số lần so sánh trong từng phương án.
+
+\Needspace{5\baselineskip}
+\subsection{Sắp xếp và tìm kiếm trên dãy có thứ tự}
+\Needspace{4\baselineskip}
+\topic{Sắp xếp trộn}
+Xét bốn phòng Standard theo thứ tự $(202,101,201,102)$, có giá tương ứng $(750,650,700,700)$ nghìn đồng. Sắp xếp trộn chia dãy đến khi mỗi đoạn còn một phần tử, rồi trộn hai đoạn đã có thứ tự bằng cách lấy phần tử nhỏ hơn ở hai đầu~\cite[mục 11.1.1]{morin}. Khóa dùng trong ví dụ là (giá, mã phòng).
+
+\begin{exhibit}
+\begin{tikzpicture}[font=\small]
+\node[cell] (top) at (0,0) {202:750 \quad 101:650 \quad 201:700 \quad 102:700};
+\node[cell] (l) at (-3.4,-1.15) {202:750 \quad 101:650};
+\node[cell] (r) at (3.4,-1.15) {201:700 \quad 102:700};
+\foreach \id/\x/\price in {202/-5/750,101/-1.8/650,201/1.8/700,102/5/700}{
+ \node[cell] (n\id) at (\x,-2.35) {\id:\price};}
+\draw[link] (top)--(l);\draw[link] (top)--(r);
+\draw[link] (l)--(n202);\draw[link] (l)--(n101);
+\draw[link] (r)--(n201);\draw[link] (r)--(n102);
+\node[good] (sl) at (-3.4,-3.55) {101:650 \quad 202:750};
+\node[good] (sr) at (3.4,-3.55) {102:700 \quad 201:700};
+\draw[link,sea] (n202)--(sl);\draw[link,sea] (n101)--(sl);
+\draw[link,sea] (n201)--(sr);\draw[link,sea] (n102)--(sr);
+\node[good] (out) at (0,-4.8) {101:650 \quad 102:700 \quad 201:700 \quad 202:750};
+\draw[link,sea] (sl)--(out);\draw[link,sea] (sr)--(out);
+\end{tikzpicture}
+\captionof{figure}{Chia và trộn bốn phòng. Mỗi nhãn ghi mã phòng và giá nghìn đồng.}
+\label{fig:merge-trace}
+\end{exhibit}
+
+Ở lần trộn cuối, so sánh 650 với 700 để lấy phòng 101; so sánh 750 với 700 để lấy 102, rồi lấy 201. Đoạn phải đã hết nên chép nốt 202. Hai phòng cùng giá được phân biệt bằng mã, vì vậy 102 đứng trước 201.
+
+Với $n=4$, mỗi mức trộn ghi bốn phần tử và có hai mức, tổng cộng tám lần ghi vào kết quả trộn. Với $n=2^k$, mức thứ $i$ có $2^i$ đoạn, mỗi đoạn dài $n/2^i$; tổng độ dài vẫn là $n$. Có $\log_2 n$ mức nên thời gian là $\Theta(n\log n)$. Một mảng tạm dùng chung cần $\Theta(n)$ ô, ngoài ngăn xếp đệ quy. Độ dài lẻ chỉ làm hai nửa chênh nhau một phần tử, không đổi bậc thời gian~\cite[mục 11.1.1]{morin}.
+
+\Needspace{6\baselineskip}
+\topic{Sắp xếp chèn và số nghịch thế}
+Sắp xếp chèn giữ đoạn đầu đã có thứ tự. Phần tử tiếp theo được giữ tạm; các phần tử lớn hơn nó được dịch sang phải để tạo chỗ chèn. Trong Hình~\ref{fig:insertion-trace}, chỉ so sánh giá. Hai nhãn $700_A$ và $700_B$ phân biệt hai phòng đồng giá theo thứ tự xuất hiện.
+
+\begin{exhibit}
+\begin{tikzpicture}[x=2.05cm,y=1cm,font=\small]
+\foreach \y/\lab/\values in {0/Ban đầu/{750,650,700_A,700_B},-1/Chèn 650/{650,750,700_A,700_B},-2/Chèn 700A/{650,700_A,750,700_B},-3/Chèn 700B/{650,700_A,700_B,750}}{
+ \node[anchor=east] at (-.65,\y) {\lab};
+ \foreach \v [count=\j from 0] in \values {\node[cell,minimum width=1.8cm] at (\j,\y) {$\v$};}}
+\node[anchor=west,text=sea] at (3.65,-1) {Dịch 750 một ô};
+\node[anchor=west,text=sea] at (3.65,-2) {Dịch 750 một ô};
+\node[anchor=west,text=sea] at (3.65,-3) {Dịch 750 một ô};
+\end{tikzpicture}
+\captionof{figure}{Ba bước chèn trên cùng dãy giá. Hai giá 700 không đổi thứ tự.}
+\label{fig:insertion-trace}
+\end{exhibit}
+
+Dãy ban đầu có ba nghịch thế: $(750,650)$, $(750,700_A)$ và $(750,700_B)$. Có đúng ba lần dịch phần tử, mỗi lần loại một nghịch thế. Cặp $(700_A,700_B)$ không phải nghịch thế vì hai giá bằng nhau. Điều kiện dịch nghiêm ngặt giữ tính ổn định của thuật toán~\cite{insertion}.
+
+Với $I$ nghịch thế và $n$ phần tử, chi phí là $\Theta(n+I)$. Dãy đã tăng có $I=0$; dãy giảm với khóa phân biệt có $I=n(n-1)/2$. Do đó thời gian lần lượt là $\Theta(n)$ và $\Theta(n^2)$. Phân tích này giải thích vì sao cần xét riêng chiều tăng và chiều giảm của kết quả lọc phòng.
+
+\Needspace{4\baselineskip}
+\topic{Tìm biên bằng tìm kiếm nhị phân}
+Với dãy tăng không nghiêm ngặt, xét vị trí đầu tiên có giá trị lớn hơn hoặc bằng $x$ (biên dưới)~\cite{binary}. Kết quả có thể là $n$ nếu mọi phần tử đều nhỏ hơn $x$. Đặt hai chỉ số ban đầu là $l=0$ và $r=n$. Khi $l<r$, chỉ số giữa là $k=l+\lfloor(r-l)/2\rfloor$. Nếu $a_k<x$, mọi vị trí đến hết $k$ đều bị loại và $l$ được thay bằng $k+1$. Nếu $a_k\ge x$, vị trí $k$ vẫn có thể là đáp án nên đặt $r=k$.
+
+Mỗi bước giữ nguyên hai điều kiện là mọi phần tử trước $l$ nhỏ hơn $x$ và mọi phần tử từ $r$ trở đi không nhỏ hơn $x$. Độ dài đoạn còn lại giảm ít nhất một nửa sau mỗi bước. Khi hai chỉ số gặp nhau, vị trí tìm được là duy nhất kể cả khi $x$ xuất hiện nhiều lần.
+
+\begin{exhibit}
+\begin{tikzpicture}[x=1.8cm,y=1cm,font=\small]
+\foreach \x/\v in {0/650,1/700,2/700,3/750,4/750,5/800}{
+ \node[cell,minimum width=1.5cm] at (\x,0) {\v};
+ \node[above,text=slate] at (\x,.35) {\x};}
+\draw[sea,thick] (.55,-.6)--(.55,-.85)--(2.45,-.85)--(2.45,-.6);
+\node[below,text=sea] at (1.5,-.85) {Kết quả $[1,3)$};
+\node[anchor=west] at (3,-1.15) {$\ell(700)=1$, $\ell(701)=3$};
+\end{tikzpicture}
+\captionof{figure}{Hai biên bao trọn các phần tử có giá 700; chỉ số bắt đầu từ 0.}
+\label{fig:binary-range}
+\end{exhibit}
+
+\begin{exhibit}
+\captionof{table}{Tìm hai biên của giá 700 trong dãy $(650,700,700,750,750,800)$}
+\label{tab:binary}
+\begin{tabular}{@{}crrrrl@{}}
+\toprule
+\hd{Khóa}&$l$&$r$&$k$&$a_k$&\hd{Đoạn sau bước xét}\\\midrule
+700 & 0&6&3&750&$[0,3)$\\
+700 & 0&3&1&700&$[0,1)$\\
+700 & 0&1&0&650&$[1,1)$\\\midrule
+701 & 0&6&3&750&$[0,3)$\\
+701 & 0&3&1&700&$[2,3)$\\
+701 & 2&3&2&700&$[3,3)$\\\bottomrule
+\end{tabular}
+\end{exhibit}
+
+Bảng~\ref{tab:binary} dùng đơn vị nghìn đồng và các giá nguyên theo đơn vị này. Hai lần tìm cho chỉ số 1 và 3. Đoạn $[1,3)$ chứa cả hai giá trị 700. Khi chuyển sang dữ liệu thực tế tính theo đồng, khóa tìm biên phải tăng đúng một đồng. Tổng thời gian tìm biên và duyệt $k'$ kết quả là $O(\log(n+1)+k')$ nếu dãy đã có thứ tự. Chi phí tạo dãy có thứ tự cần được cộng riêng khi việc sắp xếp diễn ra trong từng truy vấn.
