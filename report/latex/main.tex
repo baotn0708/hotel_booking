@@ -1,0 +1,146 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[utf8]{vietnam}
+\usepackage[left=3.5cm,right=2.5cm,top=2.65cm,bottom=2.55cm,headheight=18pt,headsep=14pt,footskip=29pt]{geometry}
+\usepackage{graphicx,amsmath,amssymb,booktabs,tabularx}
+\usepackage[table]{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{calc,arrows.meta,positioning}
+\usepackage{fancyhdr,titlesec,caption,needspace}
+\usepackage[unicode,hidelinks]{hyperref}
+\hypersetup{pdftitle={Xây dựng hệ thống quản lý đặt phòng khách sạn},pdfauthor={Nhóm 8 - Lớp 174348},pdfsubject={Cấu trúc dữ liệu và giải thuật}}
+\definecolor{ink}{HTML}{153A61}
+\definecolor{sea}{HTML}{00695F}
+\definecolor{rust}{HTML}{A13D29}
+\definecolor{mist}{HTML}{EAF1F8}
+\definecolor{slate}{HTML}{40566E}
+\setlength{\parindent}{1.5em}
+\setlength{\parskip}{4pt}
+\setlength{\emergencystretch}{2em}
+\renewcommand{\arraystretch}{1.24}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\hd}[1]{\textbf{\color{ink}#1}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\bodyfont}{\fontsize{12pt}{17pt}\selectfont}
+\newenvironment{terminal}{\par\begingroup\small\color{ink}\vspace{4pt}\hrule\vspace{2pt}}{\vspace{2pt}\hrule\endgroup\par}
+\captionsetup{hypcap=false,font=small,labelfont={bf,color=ink},labelsep=period,skip=5pt}
+\tikzset{cell/.style={draw=ink!55,fill=mist,rounded corners=3pt,align=center,inner sep=5pt,font=\small},
+good/.style={cell,draw=sea,fill=sea!8},bad/.style={cell,draw=rust,fill=rust!7},
+link/.style={-{Stealth[length=2.3mm]},thick,ink}}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\hd{Cấu trúc dữ liệu và giải thuật}}
+\fancyhead[R]{\small\color{slate}Nhóm 8 \enspace / \enspace 174348}
+\fancyfoot[L]{\small\color{slate}Quản lý đặt phòng khách sạn}
+\fancyfoot[R]{\small\hd{Trang \thepage}}
+\renewcommand{\headrulewidth}{0.6pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\titleformat{\section}[block]{\centering\large\bfseries\color{ink}}{CHƯƠNG \thesection.}{0.5em}{\MakeUppercase}
+\titleformat{\subsection}{\large\bfseries\color{ink}}{\thesubsection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{0pt}{10pt}
+\titlespacing*{\subsection}{0pt}{10pt}{3pt}
+\setcounter{tocdepth}{2}
+\renewcommand{\refname}{Tài liệu tham khảo}
+\newcommand{\topic}[1]{\subsubsection{#1}}
+\titleformat{\subsubsection}{\normalsize\bfseries}{\thesubsubsection.}{.55em}{}
+\titlespacing*{\subsubsection}{0pt}{7pt}{3pt}
+\renewcommand{\theequation}{\thesection.\arabic{equation}}
+\counterwithin{equation}{section}
+\raggedbottom
+\widowpenalty=9000
+\clubpenalty=9000
+\displaywidowpenalty=9000
+\newenvironment{exhibit}{\par\addvspace{7pt}\noindent\begin{minipage}{\linewidth}\centering}{\end{minipage}\par\addvspace{7pt}}
+\newcommand{\gitrepo}{\href{https://github.com/baotn0708/hotel_booking}{\textcolor{ink}{\nolinkurl{https://github.com/baotn0708/hotel_booking}}}}
+\counterwithin{figure}{section}
+\counterwithin{table}{section}
+\begin{document}
+\hypersetup{pageanchor=false}
+\begin{titlepage}
+\setlength{\parindent}{0pt}
+\begin{tikzpicture}[remember picture,overlay,inner sep=0,outer sep=0]
+     \draw[blue!70!black,line width=4pt] ([xshift=-1.5cm,yshift=-2cm]current page.north east) coordinate (A)--([xshift=1.5cm,yshift=-2cm]current page.north west) coordinate(B)--([xshift=1.5cm,yshift=2cm]current page.south west) coordinate (C)--([xshift=-1.5cm,yshift=2cm]current page.south east) coordinate(D)--cycle;
+
+     \draw ([yshift=0.5cm,xshift=-0.5cm]A)-- ([yshift=0.5cm,xshift=0.5cm]B)--
+     ([yshift=-0.5cm,xshift=0.5cm]B) --([yshift=-0.5cm,xshift=-0.5cm]B)--([yshift=0.5cm,xshift=-0.5cm]C)--([yshift=0.5cm,xshift=0.5cm]C)--([yshift=-0.5cm,xshift=0.5cm]C)-- ([yshift=-0.5cm,xshift=-0.5cm]D)--([yshift=0.5cm,xshift=-0.5cm]D)--([yshift=0.5cm,xshift=0.5cm]D)--([yshift=-0.5cm,xshift=0.5cm]A)--([yshift=-0.5cm,xshift=-0.5cm]A)--([yshift=0.5cm,xshift=-0.5cm]A);
+
+
+     \draw ([yshift=-0.3cm,xshift=0.3cm]A)-- ([yshift=-0.3cm,xshift=-0.3cm]B)--
+     ([yshift=0.3cm,xshift=-0.3cm]B) --([yshift=0.3cm,xshift=0.3cm]B)--([yshift=-0.3cm,xshift=0.3cm]C)--([yshift=-0.3cm,xshift=-0.3cm]C)--([yshift=0.3cm,xshift=-0.3cm]C)-- ([yshift=0.3cm,xshift=0.3cm]D)--([yshift=-0.3cm,xshift=0.3cm]D)--([yshift=-0.3cm,xshift=-0.3cm]D)--([yshift=0.3cm,xshift=-0.3cm]A)--([yshift=0.3cm,xshift=0.3cm]A)--([yshift=-0.3cm,xshift=0.3cm]A);
+
+   \end{tikzpicture}
+\centering
+\vspace*{15mm}\par
+\hspace*{-1cm}\begin{minipage}{\linewidth}
+\centering
+{\large\bfseries ĐẠI HỌC BÁCH KHOA HÀ NỘI\\[4pt] KHOA TOÁN - TIN\par}
+\vspace{9mm}
+\includegraphics[height=4.9cm]{images/hust.png}\par
+\vspace{7mm}
+{\Large\bfseries BÀI TẬP LỚN CUỐI KÌ\\[5pt] CẤU TRÚC DỮ LIỆU VÀ GIẢI THUẬT\par}
+\vspace{8mm}
+{\large\bfseries ĐỀ TÀI\par}
+{\fontsize{17.28pt}{24pt}\selectfont\bfseries\color{ink} XÂY DỰNG HỆ THỐNG\\QUẢN LÝ ĐẶT PHÒNG KHÁCH SẠN\par}
+\vspace{9mm}
+{\large\bfseries Giảng viên hướng dẫn: TS. Đặng Hữu Tú\par}
+{\large Nhóm 8 \enspace -- \enspace Lớp 174348\par}
+\vspace{3mm}
+\begin{tabular}{@{}l@{\hspace{38mm}}r@{}}
+\toprule
+\hd{Họ và tên} & \hd{MSSV}\\\midrule
+Nguyễn Văn Duy & 20227105\\
+Trần Ngọc Bảo & 20227086\\
+Trần Thanh Tùng & 20227165\\\bottomrule
+\end{tabular}\par
+\vspace{17mm}
+\textbf{Hà Nội, 12/2026}
+\end{minipage}
+\end{titlepage}
+\hypersetup{pageanchor=true}
+\pagenumbering{roman}
+\bodyfont
+\section*{Lời cảm ơn}
+Chúng em xin cảm ơn TS. Đặng Hữu Tú đã hướng dẫn nhóm thực hiện bài tập lớn học phần Cấu trúc dữ liệu và giải thuật. Chúng em cũng xin cảm ơn Khoa Toán - Tin, Đại học Bách khoa Hà Nội, các anh chị cựu sinh viên và các bạn đã hỗ trợ nhóm trong quá trình học tập.
+\begin{flushright}Nhóm 8 -- Lớp 174348\end{flushright}
+\vspace{12mm}
+\section*{Tóm tắt}
+Bài tập lớn vận dụng kiến thức của học phần Cấu trúc dữ liệu và giải thuật để xây dựng chương trình quản lý đặt phòng khách sạn bằng C++. Các yêu cầu gồm tra cứu phòng, kiểm tra trùng lịch, quản lý khách chờ, lưu lịch sử, hủy và hoàn tác đặt phòng, xử lý dịch vụ theo độ khẩn.
+
+Mảng hai chiều được dùng cho danh mục phòng. Lịch đặt của từng phòng được tổ chức bằng cây tìm kiếm nhị phân, còn lịch sử được lưu trong danh sách liên kết. Ngăn xếp hỗ trợ hoàn tác, hàng đợi và đống nhị phân xác định thứ tự xử lý yêu cầu. Nhóm tự cài đặt các cấu trúc này bằng mảng và con trỏ, kết hợp sắp xếp và tìm kiếm nhị phân để lọc phòng theo giá.
+
+Báo cáo trình bày nguyên lý qua ví dụ thao tác, sau đó đối chiếu với cài đặt và kết quả kiểm thử. Các phép thử kiểm tra giao lịch, thứ tự phục vụ, hủy và hoàn tác. Thực nghiệm so sánh thời gian tra lịch trên các hình dạng cây và số phép so sánh khi xử lý hàng ưu tiên. Kết quả cho thấy hiệu quả phụ thuộc cả cấu trúc được chọn lẫn thứ tự dữ liệu; BST chưa tự cân bằng và quy tắc phân phòng còn có hạn chế.
+\vfill
+\noindent\begin{minipage}[c]{.72\linewidth}
+\hd{Mã nguồn chương trình trên GitHub}\par
+{\small\gitrepo}\par
+\small Chương trình dòng lệnh nằm trong \code{main.cpp}. Các lệnh biên dịch và kiểm thử được trình bày ở Phụ lục~A.
+\end{minipage}\hfill
+\begin{minipage}[c]{.24\linewidth}\centering
+\href{https://github.com/baotn0708/hotel_booking}{\input{qr-github.tex}}
+\end{minipage}
+\clearpage
+\begingroup\setlength{\parskip}{0pt}\small\setlength{\baselineskip}{13pt}
+\tableofcontents
+\clearpage
+\renewcommand{\listfigurename}{Danh mục hình}
+\renewcommand{\listtablename}{Danh mục bảng}
+\small\setlength{\parskip}{3pt}
+\listoffigures
+\vspace{6mm}
+\listoftables
+\endgroup
+\clearpage
+\pagenumbering{arabic}
+\bodyfont
+\input{chuong-1-tong-quan.tex}
+\clearpage
+\input{chuong-2-du-lieu.tex}
+\clearpage
+\input{chuong-3-giai-thuat.tex}
+\clearpage
+\input{chuong-4-cai-dat.tex}
+\clearpage
+\input{chuong-5-thuc-nghiem.tex}
+\clearpage
+\input{chuong-6-ket-luan.tex}
+\end{document}

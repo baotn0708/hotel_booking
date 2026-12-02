@@ -1,0 +1,372 @@
+\section{Kiểm thử và thực nghiệm}
+\Needspace{5\baselineskip}
+Chương này kiểm tra ba câu hỏi: chương trình có trả đúng kết quả không, chi phí có phù hợp với phân tích giải thuật không, và cách chọn cấu trúc còn hạn chế gì. Kết quả chức năng được đối chiếu với phép tính độc lập; các số đo được trình bày cùng dữ liệu và điều kiện chạy. Tệp nguồn cùng kết quả thực nghiệm được cung cấp ở Phụ lục A.
+
+\subsection{Đối chiếu kết quả tra lịch}
+Thí nghiệm kiểm tra khả năng phát hiện trùng lịch trước và sau khi thay đổi tập đơn có hiệu lực. Mỗi truy vấn trả về trạng thái trống hoặc có khách của phòng. Sai lệch được ghi nhận khi kết quả tra cây khác với kết quả xác định trực tiếp trên các đêm lưu trú.
+
+\Needspace{4\baselineskip}
+\topic{Đối chứng theo từng đêm}
+Xét một phòng trong tám đêm, đánh số từ 0 đến 7. Một lịch được biểu diễn bởi dãy $x_0,\ldots,x_7$, trong đó $x_d=1$ nếu đêm $d$ có khách. Mỗi đêm bận ứng với một đơn riêng dài một đêm. Với hai mốc $0\le s<e\le8$, kết quả đối chứng được xác định bằng
+\[
+ \text{trống}(s,e)\quad\Longleftrightarrow\quad
+ \sum_{d=s}^{e-1}x_d=0.
+\]
+Phép tính này xét lần lượt các đêm và độc lập với điều kiện so sánh hai đầu mút trong giải thuật tra cây. Có $2^8=256$ lịch và $\binom{9}{2}=36$ truy vấn cho mỗi lịch. Các đêm có khách được chèn theo thứ tự $3,1,5,0,2,4,6,7$, bỏ qua các đêm trống. Thứ tự này tạo cả nhánh trái lẫn nhánh phải khi đủ tám đơn.
+
+\begin{exhibit}
+\begin{tikzpicture}[x=1.35cm,y=1cm,font=\small]
+\foreach \i/\v in {0/0,1/1,2/0,3/1,4/0,5/0,6/0,7/0}{
+ \ifnum\v=1 \def\st{bad}\else\def\st{cell}\fi
+ \node[\st,minimum width=1.12cm] at (\i,0) {\v};
+ \node[above,text=slate] at (\i,.38) {Đêm \i};}
+\draw[rust,thick] (.55,-.55)--(.55,-.8)--(2.45,-.8)--(2.45,-.55);
+\node[below,text=rust] at (1.5,-.85) {$[1,3)$: $1+0=1$, bận};
+\draw[sea,thick] (3.55,-.55)--(3.55,-.8)--(5.45,-.8)--(5.45,-.55);
+\node[below,text=sea] at (4.5,-.85) {$[4,6)$: $0+0=0$, trống};
+\end{tikzpicture}
+\captionof{figure}{Một mẫu trong phép đối chứng tám đêm. Đêm 1 và 3 có khách.}
+\label{fig:oracle}
+\end{exhibit}
+
+Hình~\ref{fig:oracle} minh họa cách xác định đáp án mà không duyệt BST. Nếu truy vấn $[1,3)$ được cây trả về trống, chương trình thử ghi một sai lệch vì đêm 1 đã có khách. Khoảng $[4,6)$ phải trả về trống vì cả hai đêm đều bằng 0.
+
+Với mỗi lịch khác rỗng, thí nghiệm hủy đơn được tạo đầu tiên, xóa dấu của đêm tương ứng rồi kiểm tra lại 36 truy vấn. Sau đó, phép hoàn tác khôi phục đơn và cùng tập truy vấn được chạy thêm một lần. Trường hợp lịch rỗng chỉ tham gia lần kiểm tra đầu.
+
+\begin{exhibit}
+\captionof{table}{Đối chiếu kết quả tra cây với lịch đánh dấu từng đêm}
+\label{tab:mask}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\hd{Trạng thái}&\hd{Truy vấn}&\hd{Trống}&\hd{Có khách}&\hd{Sai lệch}\\\midrule
+Ban đầu & 9\,216 & 1\,793 & 7\,423 & 0\\
+Sau khi hủy & 9\,180 & 2\,830 & 6\,350 & 0\\
+Sau hoàn tác & 9\,180 & 1\,757 & 7\,423 & 0\\\midrule
+Tổng & 27\,576 & 6\,380 & 21\,196 & 0\\\bottomrule
+\end{tabular}
+\end{exhibit}
+
+Trong Bảng~\ref{tab:mask}, số truy vấn trả về phòng trống sau khi hoàn tác ít hơn ban đầu đúng 36. Chênh lệch này bằng số truy vấn trên lịch rỗng đã bị loại khỏi hai lần kiểm tra sau. Kết quả bao phủ toàn bộ mẫu đêm bận trong miền tám đêm với quy ước mỗi đơn dài một đêm. Các cách phân chia cùng một chuỗi đêm bận thành nhiều đơn có độ dài khác nhau chưa được liệt kê hết.
+
+
+\Needspace{4\baselineskip}
+\topic{Kiểm thử trên nhiều phòng và nhiều độ dài lưu trú}
+Phép thử thứ hai tạo 40 đơn dài hai đêm, chia đều cho hai phòng. Với chỉ số $0\le i<40$, ngày nhận của đơn thứ $i$ cách ngày 01/11/2026 một số ngày bằng $4(7i\bmod 20)$. Hai phòng có cùng tập ngày nhận để kiểm tra việc tách lịch theo mã phòng. Lượt kiểm tra thứ hai hủy 14 đơn có chỉ số chia hết cho 3.
+
+Trong mỗi lượt, trên mỗi phòng có 85 ngày nhận thử nghiệm với độ lệch từ $-2$ đến $82$ ngày và năm độ dài từ một đến năm đêm. Cả $2\cdot2\cdot85\cdot5=1\,700$ kết quả đều khớp với phép quét các đơn hiệu lực trong mảng. Phép thử này dùng chung quy tắc giao khoảng với chương trình nên chủ yếu kiểm tra việc chọn cây, duyệt nhánh và xóa nút. Phép đối chứng theo từng đêm ở Bảng~\ref{tab:mask} kiểm tra riêng quy tắc giao khoảng.
+
+\Needspace{5\baselineskip}
+\subsection{Kiểm thử các chức năng của chương trình}
+Bộ kiểm thử C++ gồm mười nhóm, bao quát xử lý ngày, lịch sử, hoàn tác, tra cây, lọc giá, thứ tự chờ, điều kiện phân phòng, dịch vụ, giới hạn dữ liệu và lưu trữ. Cả mười nhóm đều hoàn thành ở cấu hình tối ưu hóa và cấu hình bật AddressSanitizer cùng UndefinedBehaviorSanitizer. Hai công cụ này không ghi nhận lỗi trong các đường thực thi đã chạy.
+
+\begin{exhibit}
+\captionof{table}{Một số trường hợp biên và kết quả quan sát}
+\label{tab:boundary}
+\begin{tabularx}{\linewidth}{@{}P{3cm}Y Y@{}}
+\toprule
+\hd{Nội dung}&\hd{Điều kiện thử}&\hd{Kết quả quan sát}\\\midrule
+Năm nhuận & Nhập ngày 29/02 ở hai năm tròn thế kỷ. & Chấp nhận năm 2000, từ chối năm 2100.\\
+Hoàn tác & Một đơn mới giao với khoảng ngày của đơn vừa hủy. & Từ chối khôi phục, mã đơn ở đỉnh không đổi.\\
+Dịch vụ & Thêm A, B, C, D có độ khẩn lần lượt là 1, 5, 3, 5. & Thứ tự lấy là B, D, C, A, phù hợp Hình~\ref{fig:heap}.\\
+Sức chứa & Thêm yêu cầu thứ 513 vào từng hàng đã đầy. & Từ chối thêm, cho phép đăng ký sau khi giải phóng một chỗ.\\
+Tệp lỗi & Nạp tệp sai định dạng và bản sao bị cắt còn một nửa. & Cả hai lần nạp thất bại, trạng thái cũ được giữ lại.\\
+\bottomrule
+\end{tabularx}
+\end{exhibit}
+
+Các ví dụ sắp bốn phòng, lọc theo giá giảm, giữ bản ghi sau hoàn tác và phân phòng ở Hình~\ref{fig:wait-trace} được chạy thêm bằng \code{minh-hoa.cpp}. Kết quả lọc là $202,301,102,201$; khách B nhận phòng 101 trong khi A và C còn chờ. Các điều kiện kiểm tra trong chương trình đều được thỏa mãn.
+
+\topic{Kiểm tra qua giao diện dòng lệnh}
+Phiên thử bắt đầu với tệp dữ liệu mới. Hai lần đặt phòng liền kề và một yêu cầu giao nhau được thực hiện trước khi tìm theo khoảng giá. Sau khi hủy, chương trình được đóng rồi chạy lại với cùng tệp để kiểm tra khả năng hoàn tác.
+\begin{exhibit}
+\captionof{table}{Kết quả thực hiện liên tiếp các lệnh trên lịch ban đầu rỗng}
+\begin{tabularx}{\linewidth}{@{}c P{6cm}Y@{}}
+\toprule
+\hd{Lệnh}&\hd{Yêu cầu trong tháng 12/2026}&\hd{Kết quả}\\\midrule
+3 & Đặt phòng 101 từ 10 đến 13/12. & Tạo đơn 1.\\
+3 & Đặt phòng 101 từ 12 đến 14/12. & Từ chối do trùng lịch.\\
+3 & Đặt phòng 101 từ 13 đến 15/12. & Tạo đơn 2.\\
+2 & Tìm phòng Standard từ 12 đến 14/12, giá từ 650\,000 đến 700\,000 đồng. & Trả về phòng 102 và 201 theo thứ tự mã tăng.\\
+6, 5 & Hủy đơn 1 và tra lại theo số điện thoại. & Đơn 1 có trạng thái đã hủy.\\
+0, 7 & Lưu, thoát, mở lại và hoàn tác. & Đơn 1 có hiệu lực trở lại.\\
+\bottomrule
+\end{tabularx}
+\end{exhibit}
+
+Kết quả của lệnh 2 dưới đây cho thấy cả hai phòng ở đúng cận giá trên đều được giữ lại. Tổng tiền được tính cho hai đêm.
+\par\noindent\begin{minipage}{\linewidth}
+\begin{terminal}
+\begin{verbatim}
+Tim thay 2 phong:
+102 | Standard | 700000 VND/dem | Tong 1400000 VND / 2 dem
+201 | Standard | 700000 VND/dem | Tong 1400000 VND / 2 dem
+\end{verbatim}
+\end{terminal}
+\end{minipage}\par
+
+Cùng một đơn giá 700\,000 đồng, chương trình giữ phòng 102 trước phòng 201 do mã nhỏ hơn. Nếu dùng điều kiện giá nhỏ hơn 700\,000 đồng, tập kết quả sẽ rỗng vì phòng 101 có giá thấp hơn đã bận. Do đó, trường hợp thử kiểm tra đồng thời điều kiện giao ngày, việc giữ các phòng đồng giá và cách tính tiền theo số đêm.
+
+
+
+\Needspace{5\baselineskip}
+\subsection{Ảnh hưởng của thứ tự chèn đến thời gian truy vấn}
+\Needspace{4\baselineskip}
+\topic{Thiết kế thí nghiệm}
+Để tách ảnh hưởng của hình dạng cây khỏi số lượng đơn, mỗi cỡ dữ liệu dùng chung $n$ khoảng $[2i,2i+1)$ với $0\le i<n$. Cây thứ nhất được dựng bằng cách chèn khóa giữa rồi lặp lại trên từng nửa. Cây thứ hai nhận các khóa tăng dần nên mọi nút trừ nút cuối đều có con phải. Phương pháp đối chứng duyệt mảng theo ngày nhận và dừng tại khoảng giao đầu tiên.
+
+Tập truy vấn gồm $[d,d+1)$ với $0\le d<2n$. Ngày chẵn có khách, ngày lẻ trống. Chương trình kiểm tra từng đáp án trước khi bắt đầu đo. Mỗi lần đo lặp trọn tập truy vấn $\lfloor32\,760/(2n)\rfloor+1$ lần. Ba phương pháp luân phiên vị trí chạy đầu qua chín lần đo. Thời gian bình quân mỗi truy vấn được tính bằng tổng thời gian của lần đo chia cho số truy vấn thực hiện.
+
+Thí nghiệm chạy trên Apple M2 Pro, biên dịch theo C++17 bằng Apple Clang 21.0.0 ở mức tối ưu hóa \code{-O2}. Đồng hồ đơn điệu đo thời gian của vòng tra cứu, loại trừ quá trình dựng cây, lưu tệp và in kết quả.
+
+\begin{exhibit}
+\captionof{table}{Trung vị thời gian tra cứu và khoảng từ nhỏ nhất đến lớn nhất qua chín lần đo, đơn vị ns/truy vấn}
+\label{tab:bench}
+\begingroup\small
+\begin{tabular}{@{}r r r r@{}}
+\toprule
+\hd{Số đơn} & \hd{Quét mảng} & \hd{Chèn giữa trước} & \hd{Chèn tăng dần}\\\midrule
+63 & 39,7 [33,1--52,0] & 19,0 [14,6--22,5] & 68,7 [59,0--85,2]\\
+255 & 104,5 [94,8--130,5] & 17,0 [14,8--24,1] & 170,9 [156,9--202,7]\\
+1\,023 & 334,3 [323,6--344,4] & 33,7 [31,5--34,9] & 743,8 [729,8--815,9]\\
+4\,095 & 2\,707,6 [2\,700,2--2\,773,7] & 36,9 [36,0--41,0] & 4\,778,9 [4\,551,0--4\,955,7]\\
+\bottomrule
+\end{tabular}
+\endgroup
+\end{exhibit}
+
+\begin{exhibit}
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+\draw[ink!15] (0,0.0000)--(11,0.0000);
+\node[anchor=east] at (-.15,0.0000) {10};
+\draw[ink!15] (0,1.5000)--(11,1.5000);
+\node[anchor=east] at (-.15,1.5000) {100};
+\draw[ink!15] (0,3.0000)--(11,3.0000);
+\node[anchor=east] at (-.15,3.0000) {1\,000};
+\draw[ink!15] (0,4.5000)--(11,4.5000);
+\node[anchor=east] at (-.15,4.5000) {10\,000};
+\draw[link] (0,0)--(11.4,0);
+\draw[link] (0,0)--(0,4.85);
+\node[anchor=west] at (0,5.2) {ns/truy vấn; trục tung lôgarit};
+\draw (0.400,0)--(0.400,-.1);
+\node[below] at (0.400,-.12) {63};
+\draw (3.800,0)--(3.800,-.1);
+\node[below] at (3.800,-.12) {255};
+\draw (7.200,0)--(7.200,-.1);
+\node[below] at (7.200,-.12) {1\,023};
+\draw (10.600,0)--(10.600,-.1);
+\node[below] at (10.600,-.12) {4\,095};
+\node[anchor=east] at (11,-.85) {Số phần tử};
+\draw[ink,thick] (0.4000,0.8982)--(3.8000,1.5287)--(7.2000,2.2862)--(10.6000,3.6489);
+\node[fill=ink,draw=ink,circle,inner sep=2pt] at (0.4000,0.8982) {};
+\node[fill=ink,draw=ink,circle,inner sep=2pt] at (3.8000,1.5287) {};
+\node[fill=ink,draw=ink,circle,inner sep=2pt] at (7.2000,2.2862) {};
+\node[fill=ink,draw=ink,circle,inner sep=2pt] at (10.6000,3.6489) {};
+\draw[ink,thick] (0,-1.3)--(.7,-1.3);
+\node[anchor=west] at (.85,-1.3) {Quét mảng};
+\draw[sea,thick] (0.4000,0.4181)--(3.8000,0.3457)--(7.2000,0.7914)--(10.6000,0.8505);
+\node[fill=sea,draw=sea,rectangle,inner sep=2pt] at (0.4000,0.4181) {};
+\node[fill=sea,draw=sea,rectangle,inner sep=2pt] at (3.8000,0.3457) {};
+\node[fill=sea,draw=sea,rectangle,inner sep=2pt] at (7.2000,0.7914) {};
+\node[fill=sea,draw=sea,rectangle,inner sep=2pt] at (10.6000,0.8505) {};
+\draw[sea,thick] (0,-1.75)--(.7,-1.75);
+\node[anchor=west] at (.85,-1.75) {BST chèn giữa trước};
+\draw[rust,thick,dashed] (0.4000,1.2554)--(3.8000,1.8491)--(7.2000,2.8072)--(10.6000,4.0190);
+\node[fill=rust,draw=rust,circle,inner sep=2pt] at (0.4000,1.2554) {};
+\node[fill=rust,draw=rust,circle,inner sep=2pt] at (3.8000,1.8491) {};
+\node[fill=rust,draw=rust,circle,inner sep=2pt] at (7.2000,2.8072) {};
+\node[fill=rust,draw=rust,circle,inner sep=2pt] at (10.6000,4.0190) {};
+\draw[rust,thick] (0,-2.2)--(.7,-2.2);
+\node[anchor=west] at (.85,-2.2) {BST chèn tăng dần};
+\end{tikzpicture}
+\captionof{figure}{Trung vị từ Bảng~\ref{tab:bench}. Nối các điểm đo để so sánh xu hướng; không nội suy thời gian.}
+\label{fig:time-chart}
+\end{exhibit}
+
+\Needspace{4\baselineskip}
+\topic{Nhận xét}
+Theo Bảng~\ref{tab:bench}, tại $n=4\,095$, cây có 12 mức cho thời gian trung vị 36,9 ns. Cây lệch phải có 4\,095 mức và mất khoảng 1,76 lần thời gian quét mảng. Cùng một tập đơn và phép thử giao nhau, thứ tự chèn đã làm thay đổi phương pháp có lợi hơn so với quét tuần tự.
+
+Ở hai cỡ nhỏ, các khoảng thời gian của phương pháp chèn giữa trước giao nhau. Chênh lệch trung vị 2 ns chưa cho phép kết luận rằng thời gian giảm khi số đơn tăng. Ngoài ra, tập thử có đúng một nửa số truy vấn trùng lịch, các khoảng chỉ dài một đêm và thứ tự truy vấn cố định. Các số đo này chưa đại diện cho thời gian xử lý trọn một lệnh tìm phòng của lễ tân.
+
+
+\Needspace{5\baselineskip}
+\topic{Ảnh hưởng của việc nạp lại dữ liệu}
+Thí nghiệm sử dụng lại bốn cỡ lịch ở Bảng~\ref{tab:bench}. Các đơn được tạo theo thứ tự chèn khóa giữa trước, lưu vào tệp và nạp vào một đối tượng quản lý mới. Số mức được tính bằng số nút trên đường dài nhất từ gốc đến lá. Mỗi cặp cây được đối chiếu trên $2n$ truy vấn một đêm.
+
+\begin{exhibit}
+\captionof{table}{Số mức của cây trước và sau một chu kỳ lưu và nạp}
+\label{tab:reload}
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+\hd{Số đơn}&\hd{Trước khi lưu}&\hd{Sau khi nạp}&\hd{Truy vấn}&\hd{Sai lệch}\\\midrule
+63 & 6 & 33 & 126 & 0\\
+255 & 8 & 129 & 510 & 0\\
+1\,023 & 10 & 513 & 2\,046 & 0\\
+4\,095 & 12 & 2\,049 & 8\,190 & 0\\
+\bottomrule
+\end{tabular}
+\end{exhibit}
+
+\begin{exhibit}
+\begin{tikzpicture}[x=.93cm,y=.85cm,k/.style={circle,draw=ink,fill=mist,minimum size=6mm,inner sep=1pt,font=\small}]
+\foreach \id/\x/\y in {3/0/0,1/-1.65/-1,5/1.65/-1,0/-2.5/-2,2/-.85/-2,4/.85/-2,6/2.5/-2}{\node[k] (a\id) at (\x,\y) {\id};}
+\foreach \i/\j in {3/1,3/5,1/0,1/2,5/4,5/6}{\draw[link] (a\i)--(a\j);}
+\foreach \id/\x/\y in {6/9/0,4/7.8/-1,5/9/-2,2/6.6/-2,0/5.4/-3,1/6.6/-4,3/7.8/-3}{\node[k] (b\id) at (\x,\y) {\id};}
+\foreach \i/\j in {6/4,4/5,4/2,2/0,0/1,2/3}{\draw[link] (b\i)--(b\j);}
+\node[font=\small] at (0,-3.1) {Chèn $3,1,0,2,5,4,6$};
+\node[font=\small] at (7.25,-4.95) {Nạp $6,4,5,2,0,1,3$};
+\draw[link] (3.1,-1.35)--node[above,font=\small]{Lưu, nạp}(5.5,-1.35);
+\end{tikzpicture}
+\captionof{figure}{Cùng bảy khóa ngày nhận nhưng thứ tự chèn đảo ngược khi đọc tệp.}
+\label{fig:reload}
+\end{exhibit}
+
+Ở Hình~\ref{fig:reload}, khóa 6 được tạo cuối nên đứng đầu danh sách lịch sử và trở thành gốc sau khi nạp. Các khóa 4, 2 và 0 lần lượt mở rộng nhánh trái. Đường $6,4,2,0,1$ có năm mức thay vì ba mức ban đầu. Với bốn cỡ thử trong Bảng~\ref{tab:reload}, độ cao sau khi nạp tăng theo số đơn dù kết quả của cả 10\,872 truy vấn không thay đổi.
+
+Đặc điểm này xuất phát từ cách tái tạo chỉ mục theo thứ tự bản ghi trong tệp. Bảng~\ref{tab:reload} chỉ đo số mức và so sánh đáp án. Không thể lấy thời gian của cây lệch phải trong Bảng~\ref{tab:bench} làm thời gian của cây sau khi nạp vì hai cây có hình dạng khác nhau.
+
+
+\Needspace{5\baselineskip}
+\subsection{So sánh hai cách xử lý yêu cầu dịch vụ}
+Để tách chi phí duy trì thứ tự ưu tiên khỏi chi phí đọc ghi, thí nghiệm đếm số lần gọi phép so sánh hai yêu cầu. Cả hai phương án đều dùng cùng một quy tắc xét độ khẩn và thứ tự đến. Phương án thứ nhất gọi các hàm thêm và lấy gốc của đống trong chương trình. Phương án thứ hai thêm yêu cầu vào cuối mảng, tìm cực đại bằng phép quét rồi chuyển phần tử cuối vào vị trí vừa lấy.
+
+Với $m$ yêu cầu, yêu cầu thứ $i$ có độ khẩn $1+(i\bmod 5)$ và số thứ tự $i+1$, với $0\le i<m$. Sau khi thêm đủ $m$ yêu cầu, hai phương án lần lượt lấy hết phần tử. Mã của yêu cầu lấy ra tại mỗi bước được so sánh giữa hai phương án. Cả bảy cỡ thử đều cho cùng thứ tự phục vụ.
+
+\begin{exhibit}
+\captionof{table}{Số lần so sánh hai yêu cầu trong một chu kỳ thêm và xử lý hết hàng}
+\label{tab:heapcost}
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+&\multicolumn{3}{c}{\hd{Đống nhị phân}}&\hd{Mảng chưa sắp xếp}\\
+\cmidrule(lr){2-4}
+$m$ & Thêm & Lấy & Tổng & Tổng\\\midrule
+8 & 10 & 17 & 27 & 28\\
+16 & 28 & 61 & 89 & 120\\
+32 & 59 & 172 & 231 & 496\\
+64 & 125 & 465 & 590 & 2\,016\\
+128 & 255 & 1\,161 & 1\,416 & 8\,128\\
+256 & 519 & 2\,833 & 3\,352 & 32\,640\\
+512 & 1\,042 & 6\,684 & 7\,726 & 130\,816\\\bottomrule
+\end{tabular}
+\end{exhibit}
+
+\begin{exhibit}
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+\draw[ink!15] (0,0.0000)--(11,0.0000);
+\node[anchor=east] at (-.15,0.0000) {10};
+\draw[ink!15] (0,0.9000)--(11,0.9000);
+\node[anchor=east] at (-.15,0.9000) {100};
+\draw[ink!15] (0,1.8000)--(11,1.8000);
+\node[anchor=east] at (-.15,1.8000) {1\,000};
+\draw[ink!15] (0,2.7000)--(11,2.7000);
+\node[anchor=east] at (-.15,2.7000) {10\,000};
+\draw[ink!15] (0,3.6000)--(11,3.6000);
+\node[anchor=east] at (-.15,3.6000) {100\,000};
+\draw[ink!15] (0,4.5000)--(11,4.5000);
+\node[anchor=east] at (-.15,4.5000) {1\,000\,000};
+\draw[link] (0,0)--(11.4,0);
+\draw[link] (0,0)--(0,4.85);
+\node[anchor=west] at (0,5.2) {Số phép so sánh; trục tung lôgarit};
+\draw (0.400,0)--(0.400,-.1);
+\node[below] at (0.400,-.12) {8};
+\draw (2.100,0)--(2.100,-.1);
+\node[below] at (2.100,-.12) {16};
+\draw (3.800,0)--(3.800,-.1);
+\node[below] at (3.800,-.12) {32};
+\draw (5.500,0)--(5.500,-.1);
+\node[below] at (5.500,-.12) {64};
+\draw (7.200,0)--(7.200,-.1);
+\node[below] at (7.200,-.12) {128};
+\draw (8.900,0)--(8.900,-.1);
+\node[below] at (8.900,-.12) {256};
+\draw (10.600,0)--(10.600,-.1);
+\node[below] at (10.600,-.12) {512};
+\node[anchor=east] at (11,-.85) {Số phần tử};
+\draw[sea,thick] (0.4000,0.3882)--(2.1000,0.8545)--(3.8000,1.2273)--(5.5000,1.5938)--(7.2000,1.9360)--(8.9000,2.2728)--(10.6000,2.5992);
+\node[fill=sea,draw=sea,rectangle,inner sep=2pt] at (0.4000,0.3882) {};
+\node[fill=sea,draw=sea,rectangle,inner sep=2pt] at (2.1000,0.8545) {};
+\node[fill=sea,draw=sea,rectangle,inner sep=2pt] at (3.8000,1.2273) {};
+\node[fill=sea,draw=sea,rectangle,inner sep=2pt] at (5.5000,1.5938) {};
+\node[fill=sea,draw=sea,rectangle,inner sep=2pt] at (7.2000,1.9360) {};
+\node[fill=sea,draw=sea,rectangle,inner sep=2pt] at (8.9000,2.2728) {};
+\node[fill=sea,draw=sea,rectangle,inner sep=2pt] at (10.6000,2.5992) {};
+\draw[sea,thick] (0,-1.3)--(.7,-1.3);
+\node[anchor=west] at (.85,-1.3) {Đống nhị phân: thêm và lấy hết};
+\draw[rust,thick] (0.4000,0.4024)--(2.1000,0.9713)--(3.8000,1.5259)--(5.5000,2.0740)--(7.2000,2.6190)--(8.9000,3.1624)--(10.6000,3.7050);
+\node[fill=rust,draw=rust,circle,inner sep=2pt] at (0.4000,0.4024) {};
+\node[fill=rust,draw=rust,circle,inner sep=2pt] at (2.1000,0.9713) {};
+\node[fill=rust,draw=rust,circle,inner sep=2pt] at (3.8000,1.5259) {};
+\node[fill=rust,draw=rust,circle,inner sep=2pt] at (5.5000,2.0740) {};
+\node[fill=rust,draw=rust,circle,inner sep=2pt] at (7.2000,2.6190) {};
+\node[fill=rust,draw=rust,circle,inner sep=2pt] at (8.9000,3.1624) {};
+\node[fill=rust,draw=rust,circle,inner sep=2pt] at (10.6000,3.7050) {};
+\draw[rust,thick] (0,-1.75)--(.7,-1.75);
+\node[anchor=west] at (.85,-1.75) {Mảng: quét lấy cực đại};
+\end{tikzpicture}
+\captionof{figure}{Số phép so sánh từ Bảng~\ref{tab:heapcost}, tính cho toàn bộ chuỗi thao tác.}
+\label{fig:heap-chart}
+\end{exhibit}
+
+Ở $m=8$, hai phương án chênh nhau đúng một lần so sánh. Ở $m=512$, số lần so sánh khi dùng mảng là $512\cdot511/2=130\,816$, đúng với~\eqref{eq:scan}. Trong khi đó đống cần tổng cộng 7\,726 lần so sánh, tương ứng khoảng $5{,}91\%$ số phép của mảng. Số lần so sánh khi lấy gốc chiếm phần lớn chi phí của đống trong dãy thử này.
+
+Phép đếm chưa xét chi phí sao chép các bản ghi và truy cập bộ nhớ. Vì vậy, tỷ số giữa hai cột tổng trong Bảng~\ref{tab:heapcost} chỉ phản ánh số lần so sánh khóa. Đặc biệt, kết quả này không áp dụng trực tiếp cho thao tác xóa một khách VIP theo mã, vì thao tác đó còn phải tìm mã và dựng lại đống.
+
+\Needspace{8\baselineskip}
+\subsection{Bộ nhớ của các cấu trúc dữ liệu}
+Kích thước từng kiểu được đo bằng toán tử \code{sizeof} trên cùng môi trường biên dịch với thí nghiệm tra lịch. Mỗi địa chỉ chiếm 8 byte. Số đo của bản ghi gồm cả phần đệm căn chỉnh của trình biên dịch, chưa gồm chi phí quản lý của bộ cấp phát động. Các con trỏ dẫn đến bản ghi khác chỉ được tính bằng độ dài địa chỉ.
+
+\begin{exhibit}
+\captionof{table}{Kích thước phần tử lưu trong bộ nhớ trên máy thử}
+\label{tab:ram}
+\begin{tabularx}{\linewidth}{@{}P{4.5cm}rY@{}}
+\toprule
+\hd{Kiểu dữ liệu}&\hd{Byte}&\hd{Số phần tử đang lưu}\\\midrule
+Phòng & 24 & 18 phòng\\
+Lượt đặt & 136 & $B$ lượt trong lịch sử\\
+Nút cây & 32 & $B-|U|$ lượt còn hiệu lực\\
+Nút ngăn xếp & 16 & $|U|$ lượt đã hủy\\
+Nút hàng thường & 152 & $W-V$ yêu cầu\\
+Yêu cầu chờ VIP & 144 & 512 ô đặt trước\\
+Yêu cầu dịch vụ & 224 & 512 ô đặt trước\\\bottomrule
+\end{tabularx}
+\end{exhibit}
+
+Với 4\,095 đơn đều còn hiệu lực, danh sách lịch sử chiếm $4\,095\cdot136=556\,920$ byte. Cây cần thêm $4\,095\cdot32=131\,040$ byte cho các nút chỉ mục. Trong cùng bài toán, một mảng lưu trực tiếp 4\,095 bản ghi cùng kiểu với lịch sử và quét tuần tự không cần các nút chỉ mục này. Chi phí tăng thêm của cây tương đương khoảng $23{,}5\%$ dung lượng bản ghi gốc.
+
+Khi hủy một đơn, chương trình giải phóng một nút cây 32 byte và tạo một nút ngăn xếp 16 byte. Bản ghi lịch sử không đổi nên tổng kích thước các nút đang sử dụng giảm 16 byte. Phép tính này minh họa chi phí bộ nhớ của các liên kết được bổ sung cho từng thao tác.
+
+Hai mảng đống chiếm $512(144+224)=188\,416$ byte ngay cả khi chưa có yêu cầu. Việc cấp phát trước loại bỏ nhu cầu thay đổi kích thước mảng khi thêm phần tử. Nếu hàng thường xuyên chỉ có vài yêu cầu, phần dung lượng để trống chiếm tỷ lệ lớn. Các số đo trên không bao gồm vùng nhớ tạm khi sao chép hàng và không đại diện cho tổng bộ nhớ của tiến trình.
+
+\Needspace{8\baselineskip}
+\subsection{Giới hạn của quy tắc chọn phòng rẻ nhất}
+Thử nghiệm cuối xét khả năng đáp ứng đồng thời hai yêu cầu cùng khoảng ngày nhưng có ngân sách khác nhau. Ban đầu các phòng 101, 102 và 201 đều đã được đặt. Đây là ba phòng Standard duy nhất có giá không quá 700\,000 đồng mỗi đêm. Khách A đăng ký mức VIP 5 với giá tối đa 700\,000 đồng. Khách B đăng ký hàng thường với giá tối đa 650\,000 đồng. Sau khi tiếp nhận hai yêu cầu, chương trình hủy các đơn tại phòng 101 và 102 rồi thực hiện phân phòng.
+
+\begin{exhibit}
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+\foreach \dx/\name in {0/Phương án của chương trình,7.55/Phương án đối chiếu}{
+\begin{scope}[shift={(\dx,0)}]
+\node[font=\small\bfseries,text=ink] at (2.05,1) {\name};
+\node[cell,minimum width=2.1cm] (a) at (0,0) {A\\700\,000};
+\node[cell,minimum width=2.1cm] (b) at (0,-2.1) {B\\650\,000};
+\node[good,minimum width=2.1cm] (r) at (4.1,0) {101\\650\,000};
+\node[good,minimum width=2.1cm] (s) at (4.1,-2.1) {102\\700\,000};
+\ifdim\dx pt=0pt
+\draw[link] (a)--(r);
+\draw[dashed,slate] (a)--(s);
+\draw[dashed,slate] (b)--(r);
+\else
+\draw[link,sea] (a)--(s);
+\draw[link,sea] (b)--(r);
+\draw[dashed,slate] (a)--(r);
+\fi
+\end{scope}}
+\end{tikzpicture}
+\captionof{figure}{Phân phòng theo hai mức ngân sách. Mũi tên chỉ phòng được cấp, nét đứt chỉ lựa chọn hợp lệ còn lại trước khi cấp.}
+\label{fig:match}
+\end{exhibit}
+
+Kết quả thực thi ở nửa trái Hình~\ref{fig:match} cho thấy A nhận phòng 101, B tiếp tục chờ và phòng 102 vẫn trống. B không đủ ngân sách để nhận phòng 102. Nếu cấp phòng 102 cho A trước, B vẫn có thể nhận phòng 101. Phương án bên phải đáp ứng cả hai yêu cầu mà vẫn xét A trước B. Đây là phương án đối chiếu suy ra từ điều kiện giá, chưa được cài đặt trong chương trình.
+
+Hai phương án cho thấy cần xác định mục tiêu của phép phân phòng. Chọn giá thấp nhất cho khách đang xét tiết kiệm 50\,000 đồng mỗi đêm cho A, nhưng sử dụng phòng duy nhất phù hợp với B. Quy tắc chọn phòng rẻ nhất vì thế không bảo đảm đáp ứng được nhiều yêu cầu nhất.
+
+Kết quả trên chỉ áp dụng trực tiếp cho hai yêu cầu có khoảng ngày trùng nhau. Khi các khoảng lưu trú khác nhau, một phòng có thể lần lượt đáp ứng nhiều yêu cầu. Khi đó việc đối chiếu các phương án còn phải xét khả năng sử dụng lại phòng sau từng ngày trả.

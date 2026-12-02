@@ -1,0 +1,345 @@
+\section{Cài đặt và phân tích giải thuật}
+\subsection{Quản lý lịch đặt phòng bằng cây tìm kiếm nhị phân}
+\label{sec:bst-impl}
+Trên mỗi cây, khóa của một nút là cặp (ngày nhận, mã đơn) theo thứ tự từ điển. Mã đơn phân biệt các bản ghi khi so sánh khóa. Đối với các lượt đặt có hiệu lực trong cùng một phòng, hai ngày nhận khác nhau vì hai lượt cùng ngày nhận sẽ chiếm chung ít nhất một đêm.
+
+Cây tìm kiếm khoảng bổ sung cho mỗi nút một giá trị cực đại của các đầu mút phải trong cây con~\cite{interval}. Với nút $u$ chứa khoảng $[a_u,b_u)$, đặt
+\begin{equation}\label{eq:max}
+ M(u)=\max\{b_u,M(u_{\text{trái}}),M(u_{\text{phải}})\},\qquad M(\varnothing)=-\infty.
+\end{equation}
+Trong cài đặt, hàm cập nhật chỉ xét các con hiện có. Khác biệt giữa khoảng đóng và khoảng nửa mở ảnh hưởng trực tiếp đến phép cắt nhánh. Nếu $M(u)=s$, ngay cả lượt trả phòng muộn nhất cũng đã kết thúc đúng lúc bắt đầu truy vấn. Cả cây con được loại khi $M(u)\le s$.
+
+\begin{exhibit}
+\begin{tikzpicture}
+\node[cell,minimum width=3cm] (root) at (0,0) {$[10,13)$\\$M=23$};
+\node[cell,minimum width=3cm] (l) at (-3.45,-1.9) {$[4,7)$\\$M=7$};
+\node[good,minimum width=3cm] (r) at (3.45,-1.9) {$[16,19)$\\$M=23$};
+\node[cell,minimum width=3cm] (rr) at (5,-3.75) {$[21,23)$\\$M=23$};
+\draw[link,dashed] (root)--(l);
+\draw[link,sea] (root)--(r);
+\draw[link,dashed] (r)--(rr);
+\node[below=3pt of l,text=slate,font=\small] {Loại vì $7\le 14$};
+\node[below left=8pt and -12pt of r,text=sea,font=\small] {Giao tại đêm 16};
+\end{tikzpicture}
+\captionof{figure}{Các nhánh được xét khi tìm khoảng giao với $[14,17)$.}
+\label{fig:bst}
+\end{exhibit}
+
+Ở Hình~\ref{fig:bst}, giá trị 23 tại gốc là ngày trả muộn nhất trong bốn đơn. Nút trái có $M=7$ nên bị loại. Tại gốc, hai bất đẳng thức xác định giao nhau là $10<17$ và $14<13$. Bất đẳng thức thứ hai sai. Nút bên phải thỏa cả $16<17$ và $14<19$, vì vậy không cần xét lượt bắt đầu ngày 21.
+
+\Needspace{4\baselineskip}
+\topic{Tính đúng của phép cắt nhánh}
+Giả sử một khoảng giao với $[s,e)$ nằm trong cây con gốc $u$. Khoảng đó có ngày trả lớn hơn $s$, suy ra $M(u)>s$. Phép cắt theo cực đại không thể loại cây con này. Sau khi xét cây trái và nút hiện tại, nếu $a_u\ge e$ thì mọi ngày nhận bên phải đều lớn hơn hoặc bằng $e$. Việc bỏ nhánh phải trong trường hợp này cũng không loại mất khoảng giao. Trên các nút còn lại, phép thử $a_u<e$ và $s<b_u$ là phủ định chính xác của điều kiện rời nhau trong~\eqref{eq:spec}.
+
+
+\Needspace{4\baselineskip}
+\topic{Số nút cần xét}
+Gọi $h$ là số mức của cây, với cây rỗng có $h=0$. Mặc dù mã nguồn có hai lời gọi đệ quy, nhiều nhất một nhánh tại mỗi mức cần được duyệt sâu. Bảng~\ref{tab:branch} xét các khả năng trước khi tìm được một khoảng giao.
+
+\begin{exhibit}
+\captionof{table}{Nhánh cần xét khi truy vấn khoảng $[s,e)$}
+\label{tab:branch}
+\begin{tabularx}{\linewidth}{@{}P{4.5cm}Y@{}}
+\toprule
+\hd{Điều kiện}&\hd{Hệ quả}\\\midrule
+$a_u\ge e$ & Mọi ngày nhận bên phải đều từ $e$ trở đi. Chỉ cây trái có thể chứa đáp án.\\
+$a_u<e$, $M(u_{\text{trái}})>s$ & Mọi ngày nhận bên trái đều trước $e$ và có ít nhất một ngày trả sau $s$. Tìm trái chắc chắn thành công, không cần tìm phải.\\
+$a_u<e$, $M(u_{\text{trái}})\le s$ & Cây trái bị loại ngay. Nếu nút hiện tại không giao, tiếp tục sang phải.\\
+\bottomrule
+\end{tabularx}
+\end{exhibit}
+
+Ngoài nhánh duyệt sâu, mỗi mức chỉ thêm một số phép kiểm tra hằng số. Do đó $T(h)\le T(h-1)+c$, suy ra $T(h)=O(h+1)$. Cây lệch có thể có $h=n$, nên cận này không đồng nghĩa với $O(\log n)$.
+
+\Needspace{4\baselineskip}
+\topic{Cài đặt phép kiểm tra giao nhau}
+Hàm tra cứu trả về giá trị đúng ngay khi có một lượt đặt giao với khoảng yêu cầu. Đối với một phòng và một khoảng ngày hợp lệ, trạng thái trống là phủ định của kết quả này. Đoạn mã dưới đây giữ nguyên thứ tự các phép kiểm tra trong chương trình.
+
+\par\noindent\begin{minipage}{\linewidth}
+\begin{terminal}
+\begin{verbatim}
+static bool intersects(BookingNode* node, int start, int end) {
+    if (!node || node->maxOut <= start) return false;
+    if (node->left && intersects(node->left,start,end))
+        return true;
+    const Booking* b = node->booking;
+    if (b->checkIn < end && start < b->checkOut) return true;
+    if (b->checkIn >= end) return false;
+    return intersects(node->right,start,end);
+}
+\end{verbatim}
+\end{terminal}
+\end{minipage}\par
+
+Điều kiện loại nhánh phải nằm sau lời gọi đệ quy sang trái. Nếu chuyển điều kiện này lên trước khi xét cây trái, một nút có ngày nhận muộn hơn ngày trả yêu cầu sẽ làm bỏ sót các đơn sớm hơn. Chẳng hạn, với cây ở Hình~\ref{fig:bst} và truy vấn $[5,6)$, gốc có ngày nhận 10 nhưng cây trái có khoảng $[4,7)$ giao với truy vấn.
+
+
+\topic{Chèn và xóa một lượt đặt}
+Khi tạo đơn, hàm chèn so sánh khóa của đơn mới với nút hiện tại để chọn nhánh trái hoặc phải. Gặp liên kết rỗng, hàm cấp phát một nút cây và gán con trỏ đến bản ghi đặt phòng. Khi các lời gọi đệ quy kết thúc, giá trị ngày trả lớn nhất được tính lại trên đường về gốc theo~\eqref{eq:max}. Các cây con ngoài đường chèn không thay đổi.
+
+
+Xóa nút có tối đa một con chỉ cần nối lại liên kết từ cha đến cây con còn lại. Khi nút có hai con, nút kế tiếp theo thứ tự tăng khóa là nút ngoài cùng bên trái của cây con phải. Con trỏ tới đơn tại nút kế tiếp thay thế con trỏ ở nút bị xóa. Sau đó chỉ nút chỉ mục cũ của phần tử kế tiếp bị giải phóng. Danh sách lịch sử vẫn giữ cả hai bản ghi.
+
+\begin{exhibit}
+\begin{tikzpicture}[font=\small]
+\node[font=\small\bfseries,text=ink] at (0,.8) {Trước khi hủy};
+\node[font=\small\bfseries,text=ink] at (5.1,.8) {Hủy $[10,13)$};
+\node[font=\small\bfseries,text=ink] at (10.2,.8) {Hủy tiếp $[21,23)$};
+\node[cell] (a) at (0,0) {$[10,13)$\\$M=23$};
+\node[cell] (b) at (-1.15,-1.45) {$[4,7)$};
+\node[cell] (c) at (1.15,-1.45) {$[16,19)$};
+\node[cell] (d) at (1.15,-2.65) {$[21,23)$};
+\draw[link] (a)--(b);\draw[link] (a)--(c);\draw[link] (c)--(d);
+\node[good] (e) at (5.1,0) {$[16,19)$\\$M=23$};
+\node[cell] (f) at (3.95,-1.45) {$[4,7)$};
+\node[cell] (g) at (6.25,-1.45) {$[21,23)$};
+\draw[link] (e)--(f);\draw[link] (e)--(g);
+\node[good] (h) at (10.2,0) {$[16,19)$\\$M=19$};
+\node[cell] (i) at (9.05,-1.45) {$[4,7)$};
+\draw[link] (h)--(i);
+\draw[link,sea] (2.25,-.4)--(3.05,-.4);
+\draw[link,sea] (7.35,-.4)--(8.15,-.4);
+\end{tikzpicture}
+\captionof{figure}{Xóa nút có hai con, rồi xóa lá và cập nhật cực đại ngày trả.}
+\label{fig:delete-trace}
+\end{exhibit}
+
+Ở bước giữa của Hình~\ref{fig:delete-trace}, nút $[16,19)$ kế tiếp theo thứ tự khóa thay gốc bị xóa. Cực đại vẫn là 23 vì còn đơn $[21,23)$. Bước cuối loại đơn này nên cực đại tại gốc giảm còn 19. Các bản ghi đã hủy vẫn nằm trong danh sách lịch sử.
+
+\subsection{Lịch sử đặt phòng và hoàn tác bằng ngăn xếp}
+\label{sec:undo}
+Mỗi lượt đặt mới được thêm vào đầu danh sách lịch sử. Mã đơn dùng để tìm một bản ghi cụ thể, còn số điện thoại dùng để tìm tất cả các lượt của khách. Cả hai phép tra đều duyệt danh sách từ đầu. Khi tìm mã, hàm dừng tại bản ghi đầu tiên phù hợp. Khi tra số điện thoại, hàm phải duyệt hết vì một khách có thể có nhiều lượt đặt.
+
+Danh sách giữ cả các lượt đã hủy. Vì vậy, thao tác hủy chỉ xóa nút chỉ mục khỏi cây của phòng và chuyển cờ hiệu lực của đơn về sai. Con trỏ đến bản ghi được đẩy lên ngăn xếp trước khi kết thúc thao tác. Nếu giải phóng cả bản ghi lịch sử, con trỏ này sẽ mất hiệu lực và không thể dùng để hoàn tác.
+
+Khi khôi phục thành công, chương trình tạo một nút cây mới trỏ đến đơn cũ rồi loại nút ở đỉnh ngăn xếp. Mã đơn và vị trí trong lịch sử được giữ nguyên. Cách phối hợp này thể hiện việc dùng danh sách liên kết để lưu dữ liệu và ngăn xếp để quy định thứ tự xử lý.
+
+\topic{Kiểm tra điều kiện trước khi khôi phục}
+Ngăn xếp hủy tuân theo thứ tự vào sau, ra trước. Với mã đơn ở đỉnh, phép hoàn tác lấy lại phòng và khoảng ngày từ lịch sử, rồi kiểm tra giao với lịch hiện tại của phòng. Kết quả kiểm tra quyết định có thể chuyển mã này từ $U$ về $A_r$ hay không.
+
+\begin{exhibit}
+\begin{tikzpicture}[x=4.6cm,y=1cm,font=\small]
+\foreach \x/\t in {0/Hủy đơn 1,1/Hủy tiếp đơn 2,2/Khôi phục đơn 2}{
+  \node[font=\small\bfseries,text=ink] at (\x,1.65) {\t};
+  \draw[thick,ink] (\x-.33,1.2)--(\x-.33,-1.05)--(\x+.33,-1.05)--(\x+.33,1.2);
+  \node[cell,minimum width=2.65cm,minimum height=.83cm] at (\x,-.5) {Đơn 1};
+}
+\node[bad,minimum width=2.65cm,minimum height=.83cm] at (1,.5) {Đơn 2};
+\draw[link] (.37,0)--(.63,0);
+\draw[link] (1.37,0)--(1.63,0);
+\end{tikzpicture}
+\captionof{figure}{Trạng thái ngăn xếp khi khôi phục thành công đơn hủy gần nhất.}
+\label{fig:lifo}
+\end{exhibit}
+
+Giả sử đơn 2 ở Hình~\ref{fig:lifo} giữ phòng 101 trong khoảng $[13,15)$. Sau khi hủy đơn 2, một đơn mới có thể đã chiếm khoảng $[14,16)$ của phòng này. Hai khoảng giao nhau tại đêm 14. Trong trường hợp này, phép hoàn tác bị từ chối và đỉnh ngăn xếp được giữ nguyên. Nếu lấy đơn 2 ra trước khi kiểm tra lịch, lần gọi tiếp theo sẽ xét nhầm đơn 1.
+
+\begin{exhibit}
+\captionof{table}{Ảnh hưởng của từng thao tác đến số phần tử trong các cấu trúc}
+\label{tab:delta}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\hd{Thao tác}&$\Delta |H|$&$\Delta |A_r|$&$\Delta |U|$\\\midrule
+Đặt thành công & $+1$ & $+1$ & 0\\
+Hủy đơn còn hiệu lực & 0 & $-1$ & $+1$\\
+Khôi phục thành công & 0 & $+1$ & $-1$\\
+Khôi phục bị từ chối & 0 & 0 & 0\\
+\bottomrule
+\end{tabular}
+\end{exhibit}
+
+Bảng~\ref{tab:delta} cho thấy $\Delta |H|=\Delta |A_r|+\Delta |U|$ đối với mọi cập nhật trên phòng $r$. Tại thời điểm khởi tạo, các tập đều rỗng. Mỗi lần đặt dùng mã mới, mỗi lần hủy chỉ nhận mã còn hiệu lực và mỗi lần hoàn tác chỉ lấy một mã từ đỉnh. Ba điều kiện này loại trừ khả năng một mã xuất hiện đồng thời trong cây và ngăn xếp.
+
+Với $B=|H|$, thao tác hủy có chi phí xấu nhất $O(B+h)$ vì phải tìm đơn theo mã trước khi xóa khỏi cây. Hoàn tác truy cập trực tiếp con trỏ ở đỉnh, nên chỉ tốn $O(1+h)$ cho kiểm tra lịch và chèn lại. Việc thay đổi đỉnh ngăn xếp trong cả hai trường hợp chỉ tốn $O(1)$.
+
+
+
+\subsection{Lọc phòng bằng sắp xếp và tìm kiếm nhị phân}
+Mỗi lần tìm phòng, thuật toán sắp xếp trộn tạo dãy $R$ con trỏ phòng theo bộ ba (loại, giá, mã phòng). Tại một mức đệ quy, tổng số phần tử được trộn không vượt quá $R$. Có $\lceil\log_2 R\rceil$ mức chia khi $R>1$, do đó thời gian sắp xếp là $\Theta(R\log R)$ và mảng trộn cần $O(R)$ ô nhớ~\cite{morin}.
+
+Gọi $\ell(t,p)$ là vị trí đầu tiên có cặp (loại, giá) lớn hơn hoặc bằng $(t,p)$ theo thứ tự từ điển, hoặc $R$ nếu không có phần tử như vậy. Tìm kiếm nhị phân giữ hai biên $l$ và $r$. Mọi phần tử trước $l$ nhỏ hơn khóa, mọi phần tử từ $r$ trở đi lớn hơn hoặc bằng khóa. Mỗi phép so sánh thu hẹp đoạn tìm kiếm còn tối đa một nửa độ dài trước đó. Khi $l=r$, vị trí đó chính là $\ell(t,p)$.
+
+Vì giá tính theo đồng nguyên, các phòng thuộc loại $t$ nằm trong khoảng giá cho phép chiếm đoạn
+\begin{equation}
+ [\ell(t,p_{\min}),\ \ell(t,p_{\max}+1)).
+\end{equation}
+Nếu $p_{\max}$ là giá trị lớn nhất của kiểu số nguyên có dấu 64 bit, biên phải được tính bằng $\ell(t+1,0)$ để tránh tràn số.
+
+\begin{exhibit}
+\begin{tikzpicture}[x=2.15cm,font=\small]
+\foreach \x/\id/\price/\style in {0/101/650/bad,1/102/700/good,2/201/700/good,3/202/750/cell,4/301/750/cell,5/302/800/cell}{
+  \node[\style,minimum width=1.98cm,minimum height=1.25cm] at (\x,0) {\textbf{\id}\\\price};
+  \node[above,text=slate] at (\x,.65) {[\x]};}
+\draw[ink,thick] (-.45,-.8)--(-.45,-1)--(2.45,-1)--(2.45,-.8);
+\node[below,text=ink] at (1,-1) {Đoạn $[0,3)$};
+\node[below,text=slate] at (4,-1) {Ngoài khoảng giá};
+\end{tikzpicture}
+\captionof{figure}{Các phòng Standard có giá từ 650 đến 700 nghìn đồng thuộc đoạn $[0,3)$. Phòng 101 đã có khách trong khoảng cần tìm.}
+\label{fig:gia}
+\end{exhibit}
+
+Trong Hình~\ref{fig:gia}, biên phải bằng 3 nên cả hai phòng có giá 700 nghìn đồng đều được xét. Phép tra lịch loại phòng 101. Hai kết quả còn lại có giá bằng nhau và vẫn theo thứ tự 102, 201 vì sắp xếp chèn chỉ dịch con trỏ khi hai giá khác nhau và sai thứ tự yêu cầu.
+
+\begin{exhibit}
+\captionof{table}{Theo dõi một truy vấn Standard, giá 650--750 nghìn đồng, sắp giảm}
+\label{tab:query-trace}
+\begin{tabularx}{\linewidth}{@{}P{4cm}Y@{}}
+\toprule
+\hd{Bước xử lý}&\hd{Dãy mã phòng sau bước đó}\\\midrule
+Sắp theo loại, giá, mã & Đoạn Standard: 101, 102, 201, 202, 301, 302.\\
+Tìm hai biên giá & Giữ 101, 102, 201, 202, 301; loại 302 giá 800.\\
+Tra lịch từng phòng & Giả sử chỉ 101 bận: còn 102, 201, 202, 301.\\
+Sắp chèn theo giá giảm & 202, 301, 102, 201; hai cặp đồng giá giữ thứ tự mã.\\
+\bottomrule
+\end{tabularx}
+\end{exhibit}
+
+Bước cuối ở Bảng~\ref{tab:query-trace} sắp lại bốn giá:
+\[
+ (700,700,750,750)\longrightarrow(750,750,700,700).
+\] Mỗi giá 750 vượt qua hai giá 700, tổng cộng bốn lần dịch. Việc so sánh giá chỉ thực hiện sau khi lọc lịch, nên không tính phòng 101 đã bị loại.
+
+Gọi $C$ là tập phòng lọt qua hai biên giá, $K$ là số phòng còn trống trong $C$ và $T$ là số loại cần xét. Mỗi phòng $i$ có cây cao $h_i$ mức. Nếu $I$ là số cặp nghịch thế theo chiều giá yêu cầu, chi phí truy vấn có cận trên
+\begin{equation}\label{eq:query}
+ O\!\left(R\log R+T\log R+\sum_{i\in C}(1+h_i)+K+I\right).
+\end{equation}
+
+
+\Needspace{4\baselineskip}
+\topic{Chi phí sắp xếp kết quả theo chiều giá}
+Trong sắp xếp chèn, mỗi lần dịch một phần tử sang phải loại đúng một nghịch thế với phần tử đang chèn~\cite{insertion}. Do đó, số phép dịch bằng $I$. Với danh mục ở Hình~\ref{fig:matrix}, giá cao nhất của từng loại đều thấp hơn giá thấp nhất của loại kế tiếp. Sau khi lọc, dãy còn lại vẫn tăng theo giá. Nếu người dùng chọn thứ tự tăng, $I=0$.
+
+Khi sắp giảm, mọi cặp có giá khác nhau phải đổi thứ tự. Gọi $m_p$ là số phòng trong kết quả có giá $p$. Số phép dịch là
+\[
+ I=\binom K2-\sum_p\binom{m_p}{2}.
+\]
+Khi cả 18 phòng đều trống và được chọn, mỗi loại có hai cặp đồng giá. Vì vậy $I=18\cdot17/2-6=147$. Đây là chi phí của bước sắp xếp cuối cùng. Chi phí trộn ban đầu vẫn phát sinh ở cả hai chiều sắp xếp.
+
+\Needspace{4\baselineskip}
+\topic{Xác định đoạn giá trong chương trình}
+Hàm dưới đây nhận mảng con trỏ đã sắp xếp. Phép so sánh chỉ xét loại và giá vì tất cả các mã phòng có cùng cặp thuộc tính này đều phải nằm trong phần kết quả khi cặp đó trùng biên dưới.
+
+\par\noindent\begin{minipage}{\linewidth}
+\begin{terminal}
+\begin{verbatim}
+static int lowerRoom(Room** a, int n, int type, long long price) {
+    int lo=0, hi=n;
+    while (lo<hi) {
+        const int mid=(lo+hi)/2;
+        if (a[mid]->type < type ||
+            (a[mid]->type == type && a[mid]->price < price))
+            lo=mid+1;
+        else hi=mid;
+    }
+    return lo;
+}
+\end{verbatim}
+\end{terminal}
+\end{minipage}\par
+
+Để tìm tất cả các loại, chương trình xác định một đoạn riêng cho từng loại. Một lần tìm theo giá trên toàn dãy chỉ đúng nếu đơn giá của các loại không xen kẽ nhau. Công thức giá hiện tại thỏa điều kiện này, nhưng dùng khóa ghép giúp phép tìm biên vẫn đúng khi giá của hai loại chồng lấn.
+
+
+\subsection{Danh sách chờ và hàng đợi dịch vụ}
+Khách thường được lưu trong hàng đợi liên kết có con trỏ đầu và cuối. Thêm khách mới chỉ cần nối nút vào cuối hàng. Trong đợt phân phòng, danh sách được duyệt từ đầu để giữ thứ tự đến. Một yêu cầu chưa được đáp ứng vẫn giữ vị trí tương đối trong số khách còn chờ.
+
+Khách VIP và dịch vụ dùng hai đống riêng, được cài đặt trên mảng. Trong hàng đợi ưu tiên, yêu cầu $x$ đứng trước $y$ khi mức ưu tiên $p_x$ cao hơn $p_y$, hoặc khi hai mức bằng nhau và số thứ tự đến $q_x$ nhỏ hơn $q_y$. Đối với dịch vụ, $p$ là độ khẩn. Đối với khách VIP, $p$ là mức ưu tiên từ 1 đến 5. Khách thường có mức 0 và được lưu theo thứ tự đến trong danh sách riêng.
+
+\begin{exhibit}
+\begin{tikzpicture}[font=\small]
+\node[good] (a) at (0,0) {B \enspace mức 5};
+\node[cell] (b) at (-1.9,-1.55) {D \enspace mức 5};
+\node[cell] (c) at (1.9,-1.55) {C \enspace mức 3};
+\node[cell] (d) at (-2.7,-3.1) {A \enspace mức 1};
+\draw[link] (a)--(b);\draw[link] (a)--(c);\draw[link] (b)--(d);
+\node[anchor=west,align=left] at (3.9,-1.55) {\hd{Thứ tự thêm}\\A, B, C, D\\[5pt]\hd{Mảng sau khi chèn}\\B, D, C, A\\[5pt]\hd{Thứ tự hoàn thành}\\B $\to$ D $\to$ C $\to$ A};
+\end{tikzpicture}
+\captionof{figure}{Đống nhị phân của bốn yêu cầu dịch vụ sau khi chèn lần lượt A, B, C và D.}
+\label{fig:heap}
+\end{exhibit}
+
+Trong mảng đánh số từ 0, hai con của nút $i$ có chỉ số $2i+1$ và $2i+2$. Thêm một yêu cầu vào cuối mảng có thể làm sai quan hệ giữa nút mới và cha. Đổi chỗ với cha cho tới khi quan hệ ưu tiên được thỏa mãn sẽ khôi phục tính chất đống. Khi lấy gốc, phần tử cuối được chuyển lên đầu và đổi chỗ dần với con ưu tiên cao hơn. Mỗi phép đi qua nhiều nhất một đường từ gốc đến lá nên tốn $O(\log(m+1))$ với $m$ phần tử~\cite{morin}.
+
+
+\Needspace{4\baselineskip}
+\topic{Điều chỉnh đống sau khi lấy gốc}
+Với các yêu cầu ở Hình~\ref{fig:heap}, thứ tự thêm là A, B, C, D. Phần tử D được ghi tại ô 3, sau đó đổi chỗ với A ở ô 1 vì có độ khẩn cao hơn. Dừng tại đây vì B ở gốc có cùng độ khẩn với D và đến sớm hơn. Khi xử lý xong B, phần tử cuối A thay gốc và được so sánh với cả D và C. D là con được ưu tiên hơn nên đổi chỗ với A.
+
+\begin{exhibit}
+\captionof{table}{Biến đổi mảng đống khi hoàn thành lần lượt các yêu cầu}
+\begin{tabularx}{\linewidth}{@{}Yccc@{}}
+\toprule
+\hd{Yêu cầu lấy ra}&\hd{Trước khi lấy}&\hd{Thay gốc}&\hd{Sau điều chỉnh}\\\midrule
+B & B, D, C, A & A, D, C & D, A, C\\
+D & D, A, C & C, A & C, A\\
+C & C, A & A & A\\
+A & A & $\varnothing$ & $\varnothing$\\
+\bottomrule
+\end{tabularx}
+\end{exhibit}
+
+Sau lần lấy đầu, mảng chứa D, A, C dù thứ tự phục vụ ba yêu cầu còn lại là D, C, A. Vì vậy, chức năng xem danh sách phải sao chép đống rồi lấy tuần tự các phần tử gốc trên bản sao. Với $m$ yêu cầu, cách này tốn $O(m\log(m+1))$ thời gian và $O(m)$ ô chứa phần tử sao chép. Cài đặt đặt trước vùng đệm theo dung lượng tối đa của hàng.
+
+\Needspace{4\baselineskip}
+\topic{Phân phòng và chi phí xử lý}
+Xét ba yêu cầu cùng khoảng ngày. A là khách VIP cần Suite, B và C là khách thường cần Standard với giá tối đa lần lượt 700 và 650 nghìn đồng. Ban đầu các phòng đều bận nên cả ba được đưa vào hàng chờ. Sau đó chỉ phòng 101, giá 650 nghìn đồng, được giải phóng.
+
+\begin{exhibit}
+\begin{tikzpicture}[font=\small]
+\foreach \y/\left/\mid/\right/\st in {0/{1. A: VIP, Suite}/{Không có Suite trống}/{A tiếp tục chờ}/bad,-1.3/{2. B: Standard}/{Nhận 101, giá 650}/{Xóa B khỏi hàng}/good,-2.6/{3. C: Standard}/{101 đã được cấp}/{C tiếp tục chờ}/bad}{
+ \node[cell,minimum width=3.6cm] (a) at (0,\y) {\left};
+ \node[\st,minimum width=4cm] (b) at (5,\y) {\mid};
+ \node[cell,minimum width=3.6cm] (c) at (10,\y) {\right};
+ \draw[link] (a)--(b);\draw[link] (b)--(c);}
+\end{tikzpicture}
+\captionof{figure}{Một đợt xét hàng chờ. A chưa được đáp ứng không ngăn B nhận phòng.}
+\label{fig:wait-trace}
+\end{exhibit}
+
+Kết quả trong Hình~\ref{fig:wait-trace} đã được đối chiếu bằng chương trình \code{minh-hoa.cpp}. A và C còn trong hàng; B có đơn mới tại phòng 101. Chương trình xét VIP trước, rồi duyệt khách thường theo thứ tự đến. Yêu cầu không có phòng phù hợp được giữ lại; lịch được cập nhật ngay sau mỗi lần cấp phòng thành công.
+
+Gọi $W$ là số yêu cầu và $V$ là số khách VIP lúc bắt đầu. Chương trình sao chép đống VIP, lấy lần lượt các gốc trên bản sao rồi nối danh sách khách thường. Tạo dãy xét này tốn $O(W+V\log(V+1))$. Trong ví dụ, $W=3$, $V=1$ và chỉ yêu cầu B được cấp phòng.
+
+Ký hiệu $Q_j$ là chi phí truy vấn thứ $j$ ở~\eqref{eq:query}, $J$ là tập các yêu cầu được cấp phòng, $h_j$ là số mức của cây được cập nhật và $D_j$ là chi phí xóa yêu cầu thứ $j$. Tổng thời gian trong bộ nhớ là
+\begin{equation}
+ O\!\left(W+V\log(V+1)+\sum_{j=1}^{W}Q_j+
+ \sum_{j\in J}(1+h_j+D_j)\right).
+\end{equation}
+Khi xóa một yêu cầu VIP theo mã, vị trí của yêu cầu trong đống chưa được biết trước. Chương trình quét tìm mã, giữ lại các phần tử khác rồi chèn từng phần tử vào đống rỗng. Với $v$ khách VIP đang chờ, bước này tốn tối đa $O(v\log(v+1))$. Nếu lần lượt xóa hết $V$ yêu cầu VIP, tổng chi phí dựng lại đống bị chặn trên bởi
+\[
+ \sum_{v=1}^{V}O(v\log(v+1))=O(V^2\log(V+1)).
+\]
+Xóa khách thường cần tìm mã qua đống VIP và danh sách liên kết nên chi phí mỗi lần không vượt quá $O(W)$. Hai cận trên này không bao gồm thao tác lưu tệp sau đợt xử lý.
+
+\Needspace{4\baselineskip}
+\topic{Chi phí bộ nhớ}
+Lịch sử có $B$ bản ghi. Theo~\eqref{eq:partition}, tổng số nút cây và nút ngăn xếp cũng bằng $B$. Hai mảng đống đặt trước $2P$ ô với $P=512$, kể cả khi chưa có yêu cầu. Cộng thêm danh mục phòng và $W-V$ nút chờ thường, bộ nhớ thường trú là $O(R+B+P+W-V)$. Khi phân phòng, các bản sao hàng chờ, mảng con trỏ phòng và ngăn xếp đệ quy cần thêm $O(P+R+\max_i h_i)$ bộ nhớ.
+
+
+\subsection{Tích hợp các chức năng trong chương trình}
+Lệnh đặt phòng 101 từ 10 đến 13/12 đi qua các bước trong Hình~\ref{fig:luong}. Kiểm tra dữ liệu nhập chưa đủ: sau khi chấp nhận mã phòng và ngày, chương trình còn phải tra cây để phát hiện lịch trùng.
+
+\begin{exhibit}
+\begin{tikzpicture}[font=\small]
+\node[cell] (input) at (0,0) {Đọc dữ liệu\\đặt phòng};
+\node[cell] (op) at (3.25,0) {Kiểm tra\\điều kiện};
+\node[good] (mem) at (7.15,0) {Thêm đơn\\và nút cây};
+\node[good] (save) at (10.9,0) {Lưu tệp};
+\node[bad] (error) at (3.25,-1.85) {Báo lỗi, giữ nguyên lịch};
+\node[bad] (retry) at (9.4,-1.85) {Cảnh báo, cho phép lưu lại};
+\draw[link] (input)--(op);
+\draw[link] (op)--node[above]{Đạt}(mem);
+\draw[link] (mem)--(save);
+\draw[link] (op)--node[right]{Từ chối}(error);
+\draw[link] (save)--node[right]{Lỗi ghi}(retry);
+\end{tikzpicture}
+\captionof{figure}{Thứ tự kiểm tra, cập nhật và ghi dữ liệu khi tạo một lượt đặt.}
+\label{fig:luong}
+\end{exhibit}
+
+Nếu dữ liệu không hợp lệ hoặc lịch trùng, chương trình dừng trước khi cấp mã đơn. Nếu ghi tệp thất bại, đơn đã tồn tại trong bộ nhớ. Khi đó cần lưu lại trạng thái, vì nhập lại yêu cầu sẽ gây trùng với chính đơn vừa tạo.
+
+\topic{Lưu và nạp dữ liệu}
+Tệp lưu giá trị các bản ghi và mã đơn, không lưu địa chỉ con trỏ. Khi nạp, chương trình dựng lại danh sách lịch sử, chèn các đơn hiệu lực vào cây của từng phòng và tìm các mã đã hủy để khôi phục ngăn xếp. Trạng thái mới chỉ được sử dụng sau khi kiểm tra thành công.
+
+Lịch sử được ghi từ mới đến cũ nên thứ tự chèn vào BST khi nạp khác lúc tạo đơn. Hình~\ref{fig:reload} minh họa việc này bằng bảy khóa: kết quả tra lịch giữ nguyên nhưng chiều cao cây thay đổi. Định dạng tệp được trình bày trong Phụ lục B.

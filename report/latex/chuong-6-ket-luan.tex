@@ -1,0 +1,97 @@
+\section{Kết luận và hướng phát triển}
+\subsection{Kết luận}
+Bài tập lớn đã xây dựng chương trình đặt phòng khách sạn bằng C++, trong đó các cấu trúc dữ liệu được tự cài đặt bằng mảng và con trỏ. Chương trình thực hiện các thao tác tra lịch, đặt phòng, lưu lịch sử, hủy và hoàn tác, quản lý hàng chờ và dịch vụ. Các trường hợp kiểm thử ở Chương 5 cho kết quả phù hợp với quy tắc đã xác định.
+
+Qua đề tài, nhóm vận dụng được việc lựa chọn cấu trúc theo thao tác và phân tích chi phí trong điều kiện cụ thể. Ví dụ, BST giúp tổ chức lịch theo ngày nhận, nhưng kết quả ở Hình~\ref{fig:time-chart} cho thấy thứ tự chèn có thể làm mất lợi thế so với quét mảng. Với hủy và hoàn tác, Bảng~\ref{tab:state-trace} làm rõ sự khác nhau giữa xóa một nút chỉ mục và xóa bản ghi lịch sử. Đây là hai nội dung cần được xét cùng với phép thêm, xóa và tìm kiếm đã học.
+
+Kết quả thử chưa chứng minh chương trình đúng với mọi đầu vào. BST chưa tự cân bằng; cách chọn phòng rẻ nhất cũng chưa bảo đảm phục vụ được nhiều khách nhất, như phản ví dụ ở Hình~\ref{fig:match}. Những hạn chế này là cơ sở để tiếp tục so sánh các phương án cài đặt.
+
+\subsection{Hướng phát triển}
+Các hướng mở rộng tập trung vào cấu trúc dữ liệu và giải thuật. Bảng~\ref{tab:future} nêu thay đổi dự kiến và cách đánh giá; các phương án này chưa được cài đặt trong chương trình hiện tại.
+
+\begin{exhibit}
+\captionof{table}{Các hướng mở rộng từ kết quả bài tập lớn}
+\label{tab:future}
+\begin{tabularx}{\linewidth}{@{}P{3.3cm}Y Y@{}}
+\toprule
+\hd{Vấn đề}&\hd{Nội dung tìm hiểu thêm}&\hd{Cách đối chiếu}\\\midrule
+BST lệch theo thứ tự chèn & Cây AVL; phép quay kèm cập nhật cực đại ngày trả. & So chiều cao và số nút được xét trên cùng tập khóa.\\
+Tìm mã đơn phải duyệt lịch sử & Mảng con trỏ sắp theo mã, tìm kiếm nhị phân. & Đánh giá cả tra cứu, chèn chỉ mục và bộ nhớ bổ sung.\\
+Xóa VIP phải dựng lại đống & Điều chỉnh lên hoặc xuống từ vị trí vừa xóa. & Kiểm tra thứ tự ưu tiên và đếm phép so sánh sau mỗi lần xóa.\\
+\bottomrule
+\end{tabularx}
+\end{exhibit}
+
+\clearpage
+\phantomsection
+\addcontentsline{toc}{section}{Tài liệu tham khảo}
+\renewcommand{\refname}{Tài liệu tham khảo}
+\begin{thebibliography}{9}
+\raggedright\small
+\bibitem{morin} Pat Morin. \emph{Open Data Structures (in C++)}. Các mục 1.3--1.4, 3.1, 6.2, 10.1 và 11.1.1 về phân tích, mô hình tính toán, danh sách liên kết, BST, đống và sắp xếp trộn.\\
+\url{https://opendatastructures.org/ods-cpp/}
+\bibitem{interval} Robert Sedgewick và Kevin Wayne. \emph{Algorithms, 4th Edition}, tài liệu bổ sung trên trang Geometric Intersection. Mã tham khảo về cây tìm kiếm khoảng, \emph{IntervalST}.\\
+\url{https://algs4.cs.princeton.edu/93intersection/IntervalST.java.html}
+\bibitem{insertion} Robert Sedgewick và Kevin Wayne. \emph{Algorithms, 4th Edition}, mục 2.1, Elementary Sorts. Quan hệ giữa số nghịch thế và số lần đổi chỗ trong sắp xếp chèn.\\
+\url{https://algs4.cs.princeton.edu/code/javadoc/edu/princeton/cs/algs4/Insertion.html}
+\bibitem{binary} CP-Algorithms. \emph{Binary Search}, mục Lower bound and upper bound. Định nghĩa hai biên trên dãy có khóa lặp.\\
+\url{https://cp-algorithms.com/num_methods/binary_search.html}
+\end{thebibliography}
+
+\clearpage
+\phantomsection
+\addcontentsline{toc}{section}{Phụ lục A. Mã nguồn và thực nghiệm}
+\section*{Phụ lục A. Mã nguồn và thực nghiệm}
+Mã nguồn của Nhóm 8 được lưu tại kho GitHub \textit{hotel\_booking}. Tệp \href{https://github.com/baotn0708/hotel_booking/blob/main/main.cpp}{\textcolor{ink}{\code{main.cpp}}} chứa toàn bộ chương trình dòng lệnh.
+
+\begin{exhibit}
+\gitrepo
+\end{exhibit}
+
+Bốn tệp kiểm tra và thí nghiệm C++ được đính kèm báo cáo. Khi biên dịch, đặt các tệp này cùng thư mục với \code{main.cpp}. Các lệnh dưới đây sử dụng tên tệp dữ liệu mới để tránh ảnh hưởng đến lịch đã có.
+
+\begin{exhibit}
+\begingroup\small
+\begin{tabularx}{\linewidth}{@{}P{4.45cm}Y@{}}
+\toprule
+\hd{Nội dung}&\hd{Lệnh biên dịch và thực hiện}\\\midrule
+Chương trình dòng lệnh & \code{c++ -std=c++17 -O2 main.cpp -o hotel}\newline \code{./hotel phien-thu.bin}\\
+Kiểm thử chức năng & \code{make test-core}\newline \code{make sanitize}\\
+Đối chiếu theo đêm, kiểm tra sau nạp và phân phòng & \code{c++ -std=c++17 -O2 kiem-chung.cpp -o kt}\newline \code{./kt du-lieu-thu.bin}\\
+Đo thời gian tra cứu & \code{c++ -std=c++17 -O2 do-lich.cpp -o do}\newline \code{./do}\\
+Đối chiếu ví dụ minh họa & \code{c++ -std=c++17 -O2 minh-hoa.cpp -o mh}\newline \code{./mh}\\
+So sánh hàng ưu tiên và đo bộ nhớ & \code{c++ -std=c++17 -O2 so-sanh.cpp -o ss}\newline \code{./ss}\\
+\bottomrule
+\end{tabularx}
+\endgroup
+\end{exhibit}
+Khi biên dịch các chương trình thử, các điều kiện kiểm tra bằng \code{assert} phải được giữ nguyên. Thời gian ở Bảng~\ref{tab:bench} phụ thuộc cấu hình máy và tải hệ thống. Số truy vấn, số mức của cây và kết quả đối chiếu có thể kiểm tra độc lập với số đo thời gian.
+
+\clearpage
+\phantomsection
+\addcontentsline{toc}{section}{Phụ lục B. Định dạng tệp dữ liệu}
+\section*{Phụ lục B. Định dạng tệp dữ liệu}
+Tệp nhị phân dùng để lưu trạng thái giữa hai lần chạy chương trình. Bảng dưới mô tả thứ tự các khối dữ liệu. Mỗi khối có số bản ghi được xác định trong phần đầu tệp.
+\begin{exhibit}
+\captionof{table}{Các khối trong tệp nhị phân theo thứ tự ghi}
+\label{tab:file}
+\begin{tabularx}{\linewidth}{@{}P{3.1cm}Y r@{}}
+\toprule
+\hd{Khối}&\hd{Nội dung}&\hd{Số byte}\\\midrule
+Đầu tệp & Chuỗi \code{HDSA0001}, bốn số lượng, ba mã kế tiếp và số thứ tự đến kế tiếp. & 72\\
+Lượt đặt & Mã đơn, mã phòng, tên, điện thoại, hai ngày và cờ hiệu lực. & 142\\
+Khách chờ & Mã, tên, điện thoại, hai ngày, loại, giá tối đa, ưu tiên và thứ tự. & 158\\
+Dịch vụ & Mã yêu cầu, phòng, loại dịch vụ, ghi chú, độ khẩn và thứ tự. & 234\\
+Ngăn xếp & Mã đơn đã hủy theo thứ tự từ đỉnh xuống đáy. & 8\\
+\bottomrule
+\end{tabularx}
+
+\end{exhibit}
+
+Mỗi số nguyên chiếm 8 byte và được ghi từ byte thấp đến byte cao. Chuỗi có kích thước cố định, bao gồm cả ký tự kết thúc. Một đơn gồm năm số nguyên, 81 byte tên khách và 21 byte điện thoại nên chiếm $5\cdot8+81+21=142$ byte. Với $B$ đơn trong lịch sử, $W$ yêu cầu chờ, $S$ yêu cầu dịch vụ và $|U|$ lần hủy chưa hoàn tác, kích thước tệp tính bằng byte là
+\begin{equation}\label{eq:bytes}
+ F=72+142B+158W+234S+8|U|.
+\end{equation}
+
+
+Trong phiên kiểm tra có hai đơn hiệu lực, kích thước tệp là 356 byte. Sau khi hủy một đơn, tệp tăng lên 364 byte do ghi thêm mã đơn vào ngăn xếp. Hoàn tác thành công đưa kích thước trở về 356 byte. Các giá trị này phù hợp với công thức trên.
