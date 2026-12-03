@@ -20,3 +20,9 @@ test-core: $(BUILD)/core_tests
 sanitize: | $(BUILD)
 	$(CXX) -std=c++17 -g -O1 -fsanitize=address,undefined -fno-omit-frame-pointer tests/core_tests.cpp -o $(BUILD)/core_tests_sanitize
 	./$(BUILD)/core_tests_sanitize
+
+.PHONY: web
+$(BUILD)/hotel_web: web_server.cpp main.cpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) web_server.cpp -o $@
+web: $(BUILD)/hotel_web
+	./$(BUILD)/hotel_web
