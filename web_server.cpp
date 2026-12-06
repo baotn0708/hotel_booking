@@ -297,11 +297,82 @@ void mutate(int fd, Hotel& hotel, const char* path, const Params& p, const char*
 }
 
 // Snapshot quan sat: lien ket/cau truc heap lay truc tiep tu C++, khong dung lai tu danh sach da sap.
+void inspectBooking(Buffer& b, const Booking* p, int next = -1) {
+    b.print("{\"id\":%d,\"roomId\":%d,\"guest\":",p->id,p->roomId); b.json(p->guest);
+    b.add(",\"phone\":"); b.json(p->phone); b.add(",\"checkIn\":"); dateJson(b,p->checkIn);
+    b.add(",\"checkOut\":"); dateJson(b,p->checkOut);
+    b.print(",\"start\":%d,\"end\":%d,\"active\":%s,\"next\":%d}",p->checkIn,p->checkOut,p->active?"true":"false",next>=0?next:(p->next?p->next->id:0));
+}
+void inspectWait(Buffer& b, const WaitRequest& w, int next = -1) {
+    b.print("{\"id\":%d,\"guest\":",w.id); b.json(w.guest);
+    b.print(",\"priority\":%d,\"sequence\":%lld,\"type\":%d,\"maxPrice\":%lld",w.priority,w.sequence,w.type,w.maxPrice);
+    if(next>=0)b.print(",\"next\":%d",next);
+    b.add("}");
+}
+void structures(int fd, Hotel& live, const Params& params) {
+    const char* mode=params.get("demo","0");
+    if (std::strcmp(mode,"0") && std::strcmp(mode,"1")) { error(fd,400,"demo phải là 0 hoặc 1."); return; }
+    bool demo=!std::strcmp(mode,"1");
+    Hotel sample;
+    if (demo) {
+        int base=0; parseDate("2030-06-01",base);
+        const int offsets[]={16,8,24,4,12,20,28};
+        for (int i=0;i<7;++i) sample.book(101,"Khách minh họa","0900000000",base+offsets[i],base+offsets[i]+2);
+        for (int f=0;f<FLOORS;++f) for(int r=0;r<ROOMS_PER_FLOOR;++r)
+            sample.book(sample.rooms[f][r].id,"Khách lưu trú mẫu","0900000001",base,base+2);
+        sample.enqueueWait("An · đến trước","0900000002",base,base+2,0,MAX_PRICE,0);
+        sample.enqueueWait("Bình · đến sau","0900000003",base,base+2,0,MAX_PRICE,0);
+        const int priorities[]={2,5,3,5,1};
+        for(int i=0;i<5;++i) { char name[40]; std::snprintf(name,sizeof(name),"VIP %d",i+1); sample.enqueueWait(name,"0900000004",base,base+2,0,MAX_PRICE,priorities[i]); }
+        int a=sample.book(102,"Lượt hủy trước","0900000005",base+8,base+10).id;
+        int c=sample.book(103,"Lượt hủy sau","0900000006",base+12,base+14).id;
+        sample.cancel(a); sample.cancel(c);
+        for(int i=0;i<5;++i) sample.requestService(101+i,i%2?"food":"cleaning","Yêu cầu minh họa",priorities[i]);
+    }
+    Hotel& h=demo?sample:live;
+    Buffer b; b.print("{\"ok\":true,\"demo\":%s,\"rooms\":[",demo?"true":"false");
+    for(int f=0;f<FLOORS;++f) for(int r=0;r<ROOMS_PER_FLOOR;++r) {
+        const Room& room=h.rooms[f][r]; if(f||r)b.add(",");
+        b.print("{\"id\":%d,\"floor\":%d,\"row\":%d,\"col\":%d,\"type\":%d,\"price\":%lld}",room.id,room.floor,f,r,room.type,room.price);
+    }
+    b.add("],\"trees\":[");
+    for(int f=0;f<FLOORS;++f) for(int r=0;r<ROOMS_PER_FLOOR;++r) {
+        int id=h.rooms[f][r].id; const BookingNode* root=h.inspectTree(id);
+        if(f||r)b.add(","); b.print("{\"roomId\":%d,\"root\":%d,\"nodes\":[",id,root?root->booking->id:0);
+        // Duyet bang mang stack de xuat cay sau, khong de quy theo chieu cao.
+        const BookingNode* pending[MAX_BOOKINGS]; int n=0; bool first=true; if(root)pending[n++]=root;
+        while(n) {
+            const BookingNode* p=pending[--n]; if(!first)b.add(","); first=false;
+            b.print("{\"id\":%d,\"left\":%d,\"right\":%d,\"maxOut\":%d,\"start\":%d,\"end\":%d,\"checkIn\":",p->booking->id,p->left?p->left->booking->id:0,p->right?p->right->booking->id:0,p->maxOut,p->booking->checkIn,p->booking->checkOut);
+            dateJson(b,p->booking->checkIn); b.add(",\"checkOut\":");dateJson(b,p->booking->checkOut);b.add("}");
+            if(p->right)pending[n++]=p->right; if(p->left)pending[n++]=p->left;
+        }
+        b.add("]}");
+    }
+    b.add("],\"history\":["); bool first=true;
+    for(const Booking* p=h.bookingHead;p;p=p->next) {if(!first)b.add(",");first=false;inspectBooking(b,p);}
+    b.add("],\"queue\":[");first=true;
+    for(const WaitNode* p=h.inspectQueue();p;p=p->next) {if(!first)b.add(",");first=false;inspectWait(b,p->value,p->next?p->next->value.id:0);}
+    b.add("],\"stack\":[");first=true;
+    for(const CancelNode* p=h.inspectStack();p;p=p->next) {if(!first)b.add(",");first=false;inspectBooking(b,p->booking,p->next?p->next->booking->id:0);}
+    b.add("],\"vip\":[");int count=0;const WaitRequest* vip=h.inspectVIP(count);
+    for(int i=0;i<count;++i){if(i)b.add(",");inspectWait(b,vip[i]);}
+    b.add("],\"services\":[");const ServiceRequest* services=h.inspectServices(count);
+    for(int i=0;i<count;++i) {
+        const ServiceRequest& s=services[i];if(i)b.add(",");
+        b.print("{\"id\":%d,\"roomId\":%d,\"priority\":%d,\"sequence\":%lld,\"kind\":",s.id,s.roomId,s.urgency,s.sequence);
+        b.json(s.kind);b.add(",\"note\":");b.json(s.note);b.add("}");
+    }
+    b.add("]}");jsonResponse(fd,200,b);
+}
+
 void staticFile(int fd, const char* path, const char* root) {
     const char* file = nullptr;
     const char* mime = nullptr;
     if (!std::strcmp(path, "/") || !std::strcmp(path, "/index.html")) { file = "index.html"; mime = "text/html; charset=utf-8"; }
     else if (!std::strcmp(path, "/styles.css")) { file = "styles.css"; mime = "text/css; charset=utf-8"; }
+    else if (!std::strcmp(path, "/structures.js")) { file = "structures.js"; mime = "text/javascript; charset=utf-8"; }
+    else if (!std::strcmp(path, "/structures.css")) { file = "structures.css"; mime = "text/css; charset=utf-8"; }
     else if (!std::strcmp(path, "/app.js")) { file = "app.js"; mime = "text/javascript; charset=utf-8"; }
     else { error(fd, 404, "Không tìm thấy trang."); return; }
     char full[4096];
@@ -391,6 +462,7 @@ void handle(int fd, Hotel& hotel, const char* dataPath, const char* root, int po
     if (!std::strcmp(method, "GET")) {
         if (query && !parseParams(query, params)) { error(fd, 400, "Query không hợp lệ."); return; }
         if (!std::strcmp(target, "/api/state")) state(fd, hotel, params);
+        else if (!std::strcmp(target, "/api/structures")) structures(fd, hotel, params);
         else if (!std::strcmp(target, "/api/health")) { Buffer b; b.add("{\"ok\":true,\"backend\":\"C++\"}"); jsonResponse(fd, 200, b); }
         else staticFile(fd, target, root);
     } else if (!std::strcmp(method, "POST")) {
