@@ -393,8 +393,18 @@ function openService() {
 }
 function byteLength(text) { return new TextEncoder().encode(text).length; }
 function validateForm(form, errorId) {
+  const fields = new FormData(form);
+  for (const [name, label, max] of [['guest', 'Họ tên', 80], ['phone', 'Số điện thoại', 20], ['note', 'Ghi chú', 160]]) {
+    if (fields.has(name) && byteLength(String(fields.get(name)).trim()) > max) {
+      formError(errorId, `${label} quá dài (tối đa ${max} byte UTF-8). Vui lòng viết ngắn hơn.`);
+      return null;
+    }
+  }
+  if (fields.has('guest') && !String(fields.get('guest')).trim()) { formError(errorId, 'Vui lòng nhập họ tên khách.'); return null; }
+  if (fields.has('phone') && !/^[+0-9 -]{3,20}$/.test(String(fields.get('phone')).trim())) { formError(errorId, 'Số điện thoại gồm 3–20 ký tự, chỉ gồm số, dấu +, dấu - và khoảng trắng.'); return null; }
+  if (fields.has('checkIn') && String(fields.get('checkIn')) >= String(fields.get('checkOut'))) { formError(errorId, 'Ngày trả phòng phải sau ngày nhận phòng.'); return null; }
   const values = new URLSearchParams();
-  for (const [key, value] of new FormData(form)) values.set(key, String(value).trim());
+  for (const [key, value] of fields) values.set(key, String(value).trim());
   return values;
 }
 
