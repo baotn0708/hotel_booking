@@ -2,7 +2,7 @@
 
 Ứng dụng quản lý 18 phòng trên 3 tầng, lưu lịch đặt, xếp hàng chờ cho khách thường và VIP, xử lý dịch vụ theo độ khẩn và hỗ trợ hoàn tác hủy phòng. Giao diện terminal và máy chủ web dùng chung lớp `Hotel`. Trên web, phòng thực hành cho phép xem các cấu trúc dữ liệu và mô phỏng thuật toán từng bước.
 
-[Xem sơ đồ phòng](preview.jpg)
+[Xem sơ đồ phòng](preview.jpg) · [Xem cây tìm kiếm lịch đặt](structures-preview.jpg)
 
 ## Chạy ứng dụng
 
