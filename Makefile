@@ -37,3 +37,17 @@ sanitize: | $(BUILD)
 
 clean:
 	rm -rf $(BUILD)
+
+.PHONY: experiments test-examples report
+EXPERIMENTS := kiem-chung minh-hoa do-lich so-sanh
+experiments: $(addprefix $(BUILD)/,$(EXPERIMENTS))
+$(BUILD)/%: experiments/%.cpp main.cpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -I. $< -o $@
+test-examples: $(BUILD)/minh-hoa $(BUILD)/kiem-chung $(BUILD)/so-sanh
+	./$(BUILD)/minh-hoa
+	./$(BUILD)/kiem-chung $(BUILD)/kiem-chung.bin
+	./$(BUILD)/so-sanh
+report:
+	mkdir -p $(BUILD)/report
+	cd report/latex && pdflatex -halt-on-error -interaction=nonstopmode -output-directory=../../$(BUILD)/report main.tex
+	cd report/latex && pdflatex -halt-on-error -interaction=nonstopmode -output-directory=../../$(BUILD)/report main.tex

@@ -143,3 +143,13 @@ make sanitize
 3. Hủy một lượt Standard rồi chọn **Xếp phòng cho khách chờ**. Khách VIP nhận phòng trước.
 4. Hoàn tác lần hủy vừa rồi. Hệ thống báo xung đột vì phòng đã được phân cho khách VIP.
 5. Mở phòng thực hành, chọn dữ liệu thật và kiểm tra queue, stack cùng BST của phòng vừa được phân.
+
+## Báo cáo học phần và thực nghiệm
+
+- [Báo cáo PDF](report/DSA-Nhom-8.pdf) và [nguồn LaTeX](report/latex/main.tex).
+- [Mã thực nghiệm](experiments/) và [kết quả đo](experiments/results/).
+- `make test-examples` chạy đối chứng lịch, ví dụ thao tác và đếm phép so sánh.
+- `make experiments` biên dịch cả chương trình đo thời gian; chạy `./build/do-lich` để đo trên máy hiện tại.
+- `make report` biên dịch báo cáo vào `build/report/main.pdf`; cần pdfLaTeX và các gói được khai báo trong nguồn.
+
+Báo cáo tập trung vào CLI C++. Máy chủ HTTP và giao diện là phần kết nối thêm với cùng nghiệp vụ.
